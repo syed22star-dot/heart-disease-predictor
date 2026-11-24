@@ -1,0 +1,548 @@
+"""
+core/ml_service.py
+------------------
+Model loading, multi-model inference (Baseline SVM, Baseline LR, Engineered SVM, Hybrid Ensemble),
+Counterfactual What-If simulation, Live A/B Variant Comparator, Decision Threshold simulation,
+and Batch Cohort Screening for CardioInsight AI v3.0.
+"""
+
+import io
+import json
+import os
+import random
+import joblib
+import numpy as np
+import pandas as pd
+
+from core.features import (
+    CAT_COLS,
+    FRIENDLY_RAW_NAMES,
+    FRIENDLY_TRANSFORMED_NAMES,
+    RAW_FEATURE_ORDER,
+    RAW_NUM_COLS,
+    HeartClinicalFeatureEngineer,
+)
+
+
+class HeartMLService:
+    """Encapsulates all CardioInsight AI ML assets, statistics, and inference workflows."""
+
+    MODEL_FILES = {
+        "svm": ("svm_heart.pkl", "SVM (Baseline 11 Feats)"),
+        "logistic": ("logistic_heart.pkl", "Logistic Regression (Baseline)"),
+        "eng_svm": ("engineered_svm_heart.pkl", "Engineered SVM (19 Feats)"),
+        "eng_lr": ("engineered_lr_heart.pkl", "Engineered LR (19 Feats)"),
+        "eng_et": ("engineered_et_heart.pkl", "Engineered Calibrated ExtraTrees"),
+        "ensemble": ("ensemble_heart.pkl", "Hybrid Stacked Ensemble"),
+    }
+
+    def __init__(self, base_dir: str):
+        self.base_dir = base_dir
+        self.csv_path = os.path.join(base_dir, "heart.csv")
+        self.metrics_path = os.path.join(base_dir, "heart_metrics.json")
+        self.pipelines = {}
+        self.metrics_cache = {}
+        self.df_raw = None
+        self.stats_cache = {}
+        self.reload()
+
+    def reload(self):
+        self.pipelines = {}
+        for key, (fname, _) in self.MODEL_FILES.items():
+            fpath = os.path.join(self.base_dir, fname)
+            if os.path.exists(fpath):
+                try:
+                    self.pipelines[key] = joblib.load(fpath)
+                except Exception as exc:
+                    print(f"[HeartMLService] Warning loading {fname}: {exc}")
+
+        if os.path.exists(self.metrics_path):
+            try:
+                with open(self.metrics_path, "r", encoding="utf-8") as f:
+                    self.metrics_cache = json.load(f)
+            except Exception as exc:
+                print(f"[HeartMLService] Warning loading heart_metrics.json: {exc}")
+
+        if os.path.exists(self.csv_path):
+            try:
+                self.df_raw = pd.read_csv(self.csv_path)
+            except Exception as exc:
+                print(f"[HeartMLService] Warning loading heart.csv: {exc}")
+
+        self.stats_cache = self._compute_dataset_stats()
+
+    @property
+    def is_ready(self) -> bool:
+        return "svm" in self.pipelines and "logistic" in self.pipelines
+
+    def get_primary_key(self) -> str:
+        k = self.metrics_cache.get("selected_primary_key", "ensemble")
+        if k in self.pipelines:
+            return k
+        return "ensemble" if "ensemble" in self.pipelines else "svm"
+
+    def _compute_dataset_stats(self) -> dict:
+        if self.df_raw is None:
+            return {}
+        df_raw = self.df_raw
+        total = len(df_raw)
+        hd_count = int(df_raw["HeartDisease"].sum())
+        df_clean = df_raw.copy()
+        zero_bp = int((df_clean["RestingBP"] == 0).sum())
+        zero_chol = int((df_clean["Cholesterol"] == 0).sum())
+        df_clean[["RestingBP", "Cholesterol"]] = df_clean[["RestingBP", "Cholesterol"]].replace(0, np.nan)
+
+        stats = {
+            "summary": {
+                "total_patients": total,
+                "heart_disease_count": hd_count,
+                "normal_count": total - hd_count,
+                "heart_disease_rate": round(float(df_raw["HeartDisease"].mean()) * 100, 2),
+                "avg_age": round(float(df_clean["Age"].mean()), 1),
+                "avg_cholesterol_raw": round(float(df_raw["Cholesterol"].mean()), 1),
+                "avg_cholesterol_clean": round(float(df_clean["Cholesterol"].mean(skipna=True)), 1),
+                "avg_resting_bp_clean": round(float(df_clean["RestingBP"].mean(skipna=True)), 1),
+                "avg_max_hr": round(float(df_clean["MaxHR"].mean()), 1),
+                "zero_bp_records": zero_bp,
+                "zero_chol_records": zero_chol,
+            }
+        }
+
+        age_bins = [0, 39, 49, 59, 69, 120]
+        age_labels = ["<40", "40-49", "50-59", "60-69", "70+"]
+        df_age = df_raw.copy()
+        df_age["AgeGroup"] = pd.cut(df_age["Age"], bins=age_bins, labels=age_labels)
+        age_hd = df_age[df_age["HeartDisease"] == 1].groupby("AgeGroup", observed=False).size().to_dict()
+        age_norm = df_age[df_age["HeartDisease"] == 0].groupby("AgeGroup", observed=False).size().to_dict()
+        stats["age_dist"] = {
+            "labels": age_labels,
+            "heart_disease": [int(age_hd.get(lbl, 0)) for lbl in age_labels],
+            "normal": [int(age_norm.get(lbl, 0)) for lbl in age_labels],
+        }
+
+        df_corr = df_clean.copy()
+        df_corr["RestingBP"] = df_corr["RestingBP"].fillna(df_corr["RestingBP"].mean())
+        df_corr["Cholesterol"] = df_corr["Cholesterol"].fillna(df_corr["Cholesterol"].mean())
+        df_enc = pd.DataFrame({
+            "Age": df_corr["Age"], "RestingBP": df_corr["RestingBP"], "Cholesterol": df_corr["Cholesterol"],
+            "FastingBS": df_corr["FastingBS"], "MaxHR": df_corr["MaxHR"], "Oldpeak": df_corr["Oldpeak"],
+            "Sex_M": (df_corr["Sex"] == "M").astype(int),
+            "ChestPainType_ATA": (df_corr["ChestPainType"] == "ATA").astype(int),
+            "ChestPainType_NAP": (df_corr["ChestPainType"] == "NAP").astype(int),
+            "ChestPainType_TA": (df_corr["ChestPainType"] == "TA").astype(int),
+            "RestingECG_Normal": (df_corr["RestingECG"] == "Normal").astype(int),
+            "RestingECG_ST": (df_corr["RestingECG"] == "ST").astype(int),
+            "ExerciseAngina_Y": (df_corr["ExerciseAngina"] == "Y").astype(int),
+            "ST_Slope_Flat": (df_corr["ST_Slope"] == "Flat").astype(int),
+            "ST_Slope_Up": (df_corr["ST_Slope"] == "Up").astype(int),
+            "HeartDisease": df_corr["HeartDisease"],
+        })
+        corrs = df_enc.corr()["HeartDisease"].drop("HeartDisease")
+        corrs_sorted = corrs.abs().sort_values(ascending=False)
+        corrs_vals = corrs[corrs_sorted.index]
+        stats["correlations"] = {
+            "features": [FRIENDLY_TRANSFORMED_NAMES.get(f, f) for f in corrs_vals.index],
+            "values": [round(float(v), 3) for v in corrs_vals.values],
+        }
+        return stats
+
+    @staticmethod
+    def _safe_float(val, default):
+        if val is None or val == "" or (isinstance(val, float) and np.isnan(val)):
+            return float(default)
+        return float(val)
+
+    def normalize_patient_payload(self, data: dict):
+        age = self._safe_float(data.get("Age"), 50)
+        sex = str(data.get("Sex", "M")).strip().upper()
+        if sex not in ("M", "F"):
+            sex = "M"
+        cp = str(data.get("ChestPainType", "ATA")).strip().upper()
+        if cp not in ("ASY", "ATA", "NAP", "TA"):
+            cp = "ATA"
+        raw_bp = data.get("RestingBP", 120)
+        bp_val = np.nan if raw_bp is None or str(raw_bp).strip() == "" or float(raw_bp) <= 0 else float(raw_bp)
+        raw_chol = data.get("Cholesterol", 200)
+        chol_val = np.nan if raw_chol is None or str(raw_chol).strip() == "" or float(raw_chol) <= 0 else float(raw_chol)
+        fbs = 1 if int(self._safe_float(data.get("FastingBS"), 0)) == 1 else 0
+        ecg = str(data.get("RestingECG", "Normal")).strip()
+        if ecg not in ("Normal", "ST", "LVH"):
+            ecg = "Normal"
+        max_hr = self._safe_float(data.get("MaxHR"), 150)
+        ex_angina = str(data.get("ExerciseAngina", "N")).strip().upper()
+        if ex_angina not in ("Y", "N"):
+            ex_angina = "N"
+        oldpeak = self._safe_float(data.get("Oldpeak"), 0.0)
+        st_slope = str(data.get("ST_Slope", "Up")).strip()
+        if st_slope not in ("Up", "Flat", "Down"):
+            st_slope = "Up"
+
+        imputed_fields = []
+        if np.isnan(bp_val):
+            imputed_fields.append("RestingBP")
+        if np.isnan(chol_val):
+            imputed_fields.append("Cholesterol")
+
+        clean_dict = {
+            "Age": age, "Sex": sex, "ChestPainType": cp, "RestingBP": bp_val, "Cholesterol": chol_val,
+            "FastingBS": fbs, "RestingECG": ecg, "MaxHR": max_hr, "ExerciseAngina": ex_angina,
+            "Oldpeak": oldpeak, "ST_Slope": st_slope,
+        }
+
+        warnings_list = []
+        if imputed_fields:
+            means = self.metrics_cache.get("dataset", {}).get("imputed_train_means", {})
+            details = ", ".join(f"{FRIENDLY_RAW_NAMES.get(f, f)} -> avg {means.get(f, 'mean')}" for f in imputed_fields)
+            warnings_list.append(f"Missing readings were safely filled using dataset averages ({details}) while preserving explicit Missing-Flag indicators.")
+        if age < 28 or age > 77:
+            warnings_list.append(f"Note: Training cohort spans ages 28-77 (yours is {int(age)}), so interpret as an educational estimate.")
+        return clean_dict, imputed_fields, warnings_list
+
+    @staticmethod
+    def classify_risk(prob_float: float):
+        if prob_float < 0.35:
+            return ("Low", "emerald", "Your indicators align with lower cardiovascular strain in the cohort. Keep up regular exercise, balanced meals, and preventive checkups.")
+        if prob_float < 0.70:
+            return ("Moderate", "amber", "Some indicators show moderate elevation. Reviewing blood pressure, cholesterol, and exercise recovery with a doctor is a smart next step.")
+        return ("High", "rose", "Multiple indicators match patterns frequently seen in elevated-risk profiles. Please share these numbers with a qualified physician or cardiologist.")
+
+    def _compute_lr_impacts(self, df_patient: pd.DataFrame):
+        lr_pipe = self.pipelines["logistic"]
+        pre = lr_pipe.named_steps["preprocess"]
+        lr_model = lr_pipe.named_steps["model"]
+        ohe = pre.named_transformers_["categorical"]
+        feat_names = RAW_NUM_COLS + list(ohe.get_feature_names_out(CAT_COLS))
+        X_trans = pre.transform(df_patient)[0]
+        contribs = X_trans * lr_model.coef_[0]
+        imputed_means = self.metrics_cache.get("dataset", {}).get("imputed_train_means", {})
+        row = df_patient.iloc[0]
+
+        impacts = []
+        for i, feat in enumerate(feat_names):
+            val_trans = float(X_trans[i])
+            cont = float(contribs[i])
+            if feat in CAT_COLS or "_" in feat:
+                if val_trans == 0.0:
+                    continue
+                raw_display = "Selected"
+            else:
+                raw_val = row[feat]
+                raw_display = float(imputed_means.get(feat, 0.0)) if pd.isna(raw_val) else float(raw_val)
+            impacts.append({
+                "feature": feat,
+                "friendly_name": FRIENDLY_TRANSFORMED_NAMES.get(feat, feat),
+                "raw_value": raw_display,
+                "contribution": round(cont, 4),
+                "unit_label": "log-odds",
+                "direction": "increase" if cont > 0 else "decrease",
+                "importance": round(abs(cont), 4),
+            })
+        impacts.sort(key=lambda x: x["importance"], reverse=True)
+        return impacts
+
+    def _compute_perturbation_impacts(self, pipe, clean_dict: dict, base_prob: float):
+        means = self.metrics_cache.get("dataset", {}).get("imputed_train_means", {})
+        neutral_baseline = {
+            "Age": means.get("Age", 53.85), "RestingBP": means.get("RestingBP", 132.87),
+            "Cholesterol": means.get("Cholesterol", 246.56), "FastingBS": 0,
+            "MaxHR": means.get("MaxHR", 136.38), "Oldpeak": means.get("Oldpeak", 0.87),
+            "Sex": "F", "ChestPainType": "ATA", "RestingECG": "Normal", "ExerciseAngina": "N", "ST_Slope": "Up",
+        }
+        perturbed_df = pd.DataFrame([{**clean_dict, feat: neutral_baseline[feat]} for feat in RAW_FEATURE_ORDER])[RAW_FEATURE_ORDER]
+        base_probs = pipe.predict_proba(perturbed_df)[:, 1]
+        impacts = []
+        for idx, feat in enumerate(RAW_FEATURE_ORDER):
+            delta_pct = float(base_prob - base_probs[idx]) * 100.0
+            raw_val = clean_dict[feat]
+            display_val = f"{means.get(feat, 'Mean')} (avg)" if isinstance(raw_val, float) and np.isnan(raw_val) else raw_val
+            impacts.append({
+                "feature": feat,
+                "friendly_name": FRIENDLY_RAW_NAMES.get(feat, feat),
+                "raw_value": display_val,
+                "contribution": round(delta_pct, 2),
+                "unit_label": "% risk impact",
+                "direction": "increase" if delta_pct > 0 else "decrease",
+                "importance": round(abs(delta_pct), 2),
+            })
+        impacts.sort(key=lambda x: x["importance"], reverse=True)
+        return impacts
+
+    def run_prediction(self, data: dict, selected_model=None) -> dict:
+        clean_dict, imputed_fields, warnings_list = self.normalize_patient_payload(data)
+        df_patient = pd.DataFrame([clean_dict])[RAW_FEATURE_ORDER]
+
+        model_scores = {}
+        for key, (_, display) in self.MODEL_FILES.items():
+            pipe = self.pipelines.get(key)
+            if pipe is not None:
+                p = float(pipe.predict_proba(df_patient)[0][1])
+                bench = next((b for b in self.metrics_cache.get("benchmarks", []) if b.get("key") == key), {})
+                model_scores[key] = {
+                    "key": key,
+                    "label": display,
+                    "probability": round(p * 100, 1),
+                    "prediction": int(p >= 0.5),
+                    "risk_level": self.classify_risk(p)[0],
+                    "cv_accuracy": round(float(bench["cv_accuracy"]) * 100, 2) if bench.get("cv_accuracy") else None,
+                    "test_roc_auc": round(float(bench["test_roc_auc"]), 4) if bench.get("test_roc_auc") else None,
+                    "brier_score": bench.get("brier_score"),
+                }
+
+        chosen = str(selected_model or self.get_primary_key()).lower()
+        if chosen not in self.pipelines:
+            chosen = self.get_primary_key()
+
+        primary_pipe = self.pipelines[chosen]
+        primary_prob = float(primary_pipe.predict_proba(df_patient)[0][1])
+        risk_level, risk_color, risk_desc = self.classify_risk(primary_prob)
+
+        if chosen == "logistic":
+            active_impacts = self._compute_lr_impacts(df_patient)
+        else:
+            active_impacts = self._compute_perturbation_impacts(primary_pipe, clean_dict, primary_prob)
+
+        svm_impacts = self._compute_perturbation_impacts(self.pipelines["svm"], clean_dict, model_scores["svm"]["probability"] / 100.0)
+        lr_impacts = self._compute_lr_impacts(df_patient)
+
+        means = self.metrics_cache.get("dataset", {}).get("imputed_train_means", {})
+        resolved_inputs = {k: (means.get(k) if isinstance(v, float) and np.isnan(v) else v) for k, v in clean_dict.items()}
+        engineered_biomarkers = HeartClinicalFeatureEngineer.summarize_patient_biomarkers(clean_dict, means)
+
+        ctrl_score = model_scores.get("svm", {})
+        var_key = "ensemble" if "ensemble" in model_scores else ("eng_svm" if "eng_svm" in model_scores else "logistic")
+        var_score = model_scores.get(var_key, {})
+
+        all_preds = [m["prediction"] for m in model_scores.values()]
+        agree_all = len(set(all_preds)) <= 1 if all_preds else True
+        svm_prob_val = ctrl_score.get("probability", 0.0)
+        lr_prob_val = model_scores.get("logistic", {}).get("probability", 0.0)
+
+        bench_chosen = next((b for b in self.metrics_cache.get("benchmarks", []) if b.get("key") == chosen), {})
+        cv_str = f"{round(float(bench_chosen['cv_accuracy'])*100, 2)}% CV" if bench_chosen.get("cv_accuracy") else "Validated"
+        auc_str = f"{round(float(bench_chosen['test_roc_auc']), 3)} AUC" if bench_chosen.get("test_roc_auc") else ""
+        active_label = f"{self.MODEL_FILES[chosen][1]} · {cv_str}" + (f" · {auc_str}" if auc_str else "")
+
+        return {
+            "active_model": chosen,
+            "active_model_label": active_label,
+            "probability": round(primary_prob * 100, 1),
+            "prediction": int(primary_prob >= 0.5),
+            "risk_level": risk_level,
+            "risk_color": risk_color,
+            "risk_description": risk_desc,
+            "feature_impacts": active_impacts,
+            "lr_impacts": lr_impacts,
+            "svm_impacts": svm_impacts,
+            "engineered_biomarkers": engineered_biomarkers,
+            "models": model_scores,
+            "ab_live": {
+                "control_key": "svm",
+                "control": ctrl_score,
+                "variant_key": var_key,
+                "variant": var_score,
+                "delta_prob": round(float(var_score.get("probability", 0.0) - ctrl_score.get("probability", 0.0)), 1),
+                "decision_flip": bool(var_score.get("prediction") != ctrl_score.get("prediction")),
+                "all_models_agree": agree_all,
+            },
+            "comparison": {
+                "svm": ctrl_score,
+                "logistic": model_scores.get("logistic", {}),
+                "agree": int(ctrl_score.get("prediction", 0)) == int(model_scores.get("logistic", {}).get("prediction", 0)),
+                "probability_gap": round(abs(svm_prob_val - lr_prob_val), 1),
+            },
+            "imputed_fields": imputed_fields,
+            "warnings": warnings_list,
+            "resolved_inputs": resolved_inputs,
+        }
+
+    def run_ab_compare(self, data: dict, control_key="svm", variant_key="ensemble") -> dict:
+        pred = self.run_prediction(data, selected_model=variant_key)
+        c_key = control_key if control_key in pred["models"] else "svm"
+        v_key = variant_key if variant_key in pred["models"] else ("ensemble" if "ensemble" in pred["models"] else "logistic")
+        ctrl = pred["models"][c_key]
+        var = pred["models"][v_key]
+        stat_key = "control_vs_ensemble" if v_key == "ensemble" else ("control_vs_engineered_svm" if v_key == "eng_svm" else "baseline_svm_vs_lr")
+        cohort_ab = (self.metrics_cache.get("ab_tests") or {}).get(stat_key, {})
+        return {
+            "control": ctrl,
+            "variant": var,
+            "delta_pct": round(var["probability"] - ctrl["probability"], 1),
+            "decision_flip": bool(var["prediction"] != ctrl["prediction"]),
+            "engineered_biomarkers": pred["engineered_biomarkers"],
+            "cohort_statistics": cohort_ab,
+            "all_models": pred["models"],
+        }
+
+    def compute_whatif_scenarios(self, data: dict, selected_model=None):
+        clean_dict, _, _ = self.normalize_patient_payload(data)
+        means = self.metrics_cache.get("dataset", {}).get("imputed_train_means", {})
+        curr_bp = means.get("RestingBP", 132.87) if np.isnan(clean_dict["RestingBP"]) else clean_dict["RestingBP"]
+        curr_chol = means.get("Cholesterol", 246.56) if np.isnan(clean_dict["Cholesterol"]) else clean_dict["Cholesterol"]
+        curr_maxhr = clean_dict["MaxHR"]
+        curr_oldpeak = clean_dict["Oldpeak"]
+        curr_fbs = clean_dict["FastingBS"]
+
+        scenarios = []
+        if curr_bp > 120:
+            scenarios.append(("bp_optimal", "Bring Blood Pressure into Healthy Range (118 mmHg)", {"RestingBP": 118}, {**clean_dict, "RestingBP": 118.0}))
+        if curr_chol > 200 or np.isnan(clean_dict["Cholesterol"]):
+            scenarios.append(("chol_optimal", "Lower Cholesterol to Healthy Target (185 mg/dL)", {"Cholesterol": 185}, {**clean_dict, "Cholesterol": 185.0}))
+        if curr_maxhr < 170:
+            target_hr = min(185, round(curr_maxhr + 15))
+            scenarios.append(("maxhr_boost", f"Boost Cardio Fitness Peak Heart Rate (+15 -> {target_hr} bpm)", {"MaxHR": target_hr}, {**clean_dict, "MaxHR": float(target_hr)}))
+        if curr_fbs == 1:
+            scenarios.append(("fbs_normal", "Keep Fasting Blood Sugar <= 120 mg/dL", {"FastingBS": 0}, {**clean_dict, "FastingBS": 0}))
+        if curr_oldpeak > 0.3:
+            scenarios.append(("oldpeak_zero", "Improve Stress ECG Recovery (Oldpeak 0.0)", {"Oldpeak": 0.0}, {**clean_dict, "Oldpeak": 0.0}))
+
+        combo = {
+            **clean_dict,
+            "RestingBP": min(curr_bp, 118.0),
+            "Cholesterol": min(curr_chol, 185.0),
+            "FastingBS": 0,
+            "Oldpeak": min(curr_oldpeak, 0.2),
+            "MaxHR": max(curr_maxhr, min(180.0, curr_maxhr + 15.0)),
+        }
+        scenarios.append(("combined_target", "All Healthy Lifestyle Targets Combined", {
+            "RestingBP": round(combo["RestingBP"]), "Cholesterol": round(combo["Cholesterol"]),
+            "FastingBS": 0, "Oldpeak": round(combo["Oldpeak"], 1), "MaxHR": round(combo["MaxHR"]),
+        }, combo))
+
+        chosen = str(selected_model or self.get_primary_key()).lower()
+        pipe = self.pipelines.get(chosen) or self.pipelines["svm"]
+        base_df = pd.DataFrame([clean_dict])[RAW_FEATURE_ORDER]
+        base_prob = float(pipe.predict_proba(base_df)[0][1]) * 100.0
+        mod_df = pd.DataFrame([item[3] for item in scenarios])[RAW_FEATURE_ORDER]
+        mod_probs = pipe.predict_proba(mod_df)[:, 1] * 100.0
+        results = [{
+            "id": sid, "label": label, "patch": patch,
+            "before_prob": round(base_prob, 1), "after_prob": round(float(mod_probs[idx]), 1),
+            "delta_pct": round(float(mod_probs[idx]) - base_prob, 1),
+        } for idx, (sid, label, patch, _) in enumerate(scenarios)]
+        results.sort(key=lambda r: r["delta_pct"])
+        return round(base_prob, 1), results
+
+    def compute_threshold_metrics(self, threshold=0.5, model_key="ensemble") -> dict:
+        threshold = min(0.95, max(0.05, float(threshold)))
+        eval_data = self.metrics_cache.get("heldout_eval") or {}
+        y_true = np.array(eval_data.get("y_true", []))
+        prob_key_map = {
+            "svm": "svm_probs",
+            "logistic": "logistic_probs",
+            "eng_svm": "eng_svm_probs",
+            "eng_lr": "eng_lr_probs",
+            "ensemble": "ensemble_probs",
+        }
+        m_key = str(model_key or "ensemble").lower()
+        probs = np.array(eval_data.get(prob_key_map.get(m_key, "svm_probs"), eval_data.get("svm_probs", [])))
+        if len(y_true) == 0 or len(probs) == 0:
+            return {}
+        y_pred = (probs >= threshold).astype(int)
+        tp = int(np.sum((y_true == 1) & (y_pred == 1)))
+        tn = int(np.sum((y_true == 0) & (y_pred == 0)))
+        fp = int(np.sum((y_true == 0) & (y_pred == 1)))
+        fn = int(np.sum((y_true == 1) & (y_pred == 0)))
+        acc = (tp + tn) / len(y_true)
+        sens = tp / max(1, tp + fn)
+        spec = tn / max(1, tn + fp)
+        prec = tp / max(1, tp + fp)
+        f1 = (2 * prec * sens) / max(1e-9, prec + sens)
+        odds = threshold / max(1e-6, 1.0 - threshold)
+        net_benefit = (tp / len(y_true)) - (fp / len(y_true)) * odds
+        return {
+            "threshold": round(threshold, 2), "model": m_key,
+            "tp": tp, "tn": tn, "fp": fp, "fn": fn,
+            "accuracy": round(acc * 100, 2), "sensitivity_recall": round(sens * 100, 2),
+            "specificity": round(spec * 100, 2), "precision": round(prec * 100, 2),
+            "f1": round(f1 * 100, 2), "net_benefit": round(float(net_benefit), 4),
+        }
+
+    def run_batch(self, df_input: pd.DataFrame) -> dict:
+        df_input.columns = [str(c).strip() for c in df_input.columns]
+        missing_cols = [c for c in RAW_FEATURE_ORDER if c not in df_input.columns]
+        if missing_cols:
+            raise ValueError(f"Missing required columns: {', '.join(missing_cols)}")
+        if len(df_input) > 2000:
+            df_input = df_input.head(2000).copy()
+
+        normalized_rows, row_imputed_flags = [], []
+        imputed_counts = 0
+        for _, row in df_input.iterrows():
+            clean_dict, imp_fields, _ = self.normalize_patient_payload(row.to_dict())
+            normalized_rows.append(clean_dict)
+            if imp_fields:
+                imputed_counts += 1
+            row_imputed_flags.append(", ".join(imp_fields) if imp_fields else "None")
+
+        batch_df = pd.DataFrame(normalized_rows)[RAW_FEATURE_ORDER]
+        svm_probs = self.pipelines["svm"].predict_proba(batch_df)[:, 1] * 100.0
+        lr_probs = self.pipelines["logistic"].predict_proba(batch_df)[:, 1] * 100.0
+        ens_pipe = self.pipelines.get("ensemble") or self.pipelines.get("eng_svm") or self.pipelines["svm"]
+        ens_probs = ens_pipe.predict_proba(batch_df)[:, 1] * 100.0
+
+        results = []
+        high_cnt = mod_cnt = low_cnt = agree_cnt = 0
+        for idx in range(len(batch_df)):
+            sp = round(float(svm_probs[idx]), 1)
+            lp = round(float(lr_probs[idx]), 1)
+            ep = round(float(ens_probs[idx]), 1)
+            tier, _, _ = self.classify_risk(ep / 100.0)
+            if tier == "High":
+                high_cnt += 1
+            elif tier == "Moderate":
+                mod_cnt += 1
+            else:
+                low_cnt += 1
+            if int(ep >= 50.0) == int(sp >= 50.0):
+                agree_cnt += 1
+            orig_row = df_input.iloc[idx].to_dict()
+            results.append({
+                "row_id": idx + 1,
+                "Age": int(batch_df.iloc[idx]["Age"]),
+                "Sex": batch_df.iloc[idx]["Sex"],
+                "ChestPainType": batch_df.iloc[idx]["ChestPainType"],
+                "RestingBP": orig_row.get("RestingBP"),
+                "Cholesterol": orig_row.get("Cholesterol"),
+                "FastingBS": int(batch_df.iloc[idx]["FastingBS"]),
+                "RestingECG": batch_df.iloc[idx]["RestingECG"],
+                "MaxHR": int(batch_df.iloc[idx]["MaxHR"]),
+                "ExerciseAngina": batch_df.iloc[idx]["ExerciseAngina"],
+                "Oldpeak": float(batch_df.iloc[idx]["Oldpeak"]),
+                "ST_Slope": batch_df.iloc[idx]["ST_Slope"],
+                "svm_probability": sp,
+                "lr_probability": lp,
+                "ensemble_probability": ep,
+                "ab_delta": round(ep - sp, 1),
+                "risk_tier": tier,
+                "models_agree": int(ep >= 50.0) == int(sp >= 50.0),
+                "imputed_fields": row_imputed_flags[idx],
+            })
+        total = len(results)
+        return {
+            "summary": {
+                "total_patients": total,
+                "high_risk_count": high_cnt,
+                "moderate_risk_count": mod_cnt,
+                "low_risk_count": low_cnt,
+                "avg_svm_risk": round(float(np.mean(svm_probs)), 1),
+                "avg_lr_risk": round(float(np.mean(lr_probs)), 1),
+                "avg_ensemble_risk": round(float(np.mean(ens_probs)), 1),
+                "model_agreement_rate": round((agree_cnt / total) * 100.0, 1),
+                "imputed_rows_count": imputed_counts,
+            },
+            "rows": results,
+            "csv_export": pd.DataFrame(results).to_csv(index=False),
+        }
+
+    def get_samples(self, limit=918) -> list:
+        if self.df_raw is None:
+            return []
+        limit = min(max(int(limit), 1), 918)
+        samples = self.df_raw.head(limit).to_dict(orient="records")
+        first_names = ["John", "Emily", "Michael", "Sarah", "David", "Jessica", "James", "Sophia", "Robert", "Isabella", "William", "Mia", "Joseph", "Olivia", "Daniel", "Charlotte"]
+        last_names = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez", "Wilson", "Anderson", "Taylor", "Moore", "Jackson", "Martin"]
+        for i, s in enumerate(samples):
+            rng = random.Random(i)
+            s["RecordID"] = f"UCI-{i + 1:04d}"
+            s["Name"] = f"{rng.choice(first_names)} {rng.choice(last_names)}"
+        return samples

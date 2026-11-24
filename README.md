@@ -1,40 +1,47 @@
-# CardioInsight AI v2.0 — Clinical Cardiovascular Intelligence & AI Agent
+# CardioInsight AI v3.0 — Clinical Cardiovascular Intelligence, A/B Suite & AI Agent
 
-CardioInsight AI is a full-stack clinical cardiovascular risk analytics platform built around the 918-patient UCI Heart Disease dataset, updated to **scikit-learn 1.8.0** using the leakage-free validation pipeline from `CardioInsight_Ford_Validation.ipynb`.
+CardioInsight AI v3.0 is a modular senior-level clinical ML analytics platform built on the 918-patient UCI Heart Disease dataset (`scikit-learn 1.8.0`), pairing non-medical user accessibility with statistical hypothesis testing and leakage-free feature engineering.
 
-## Key Upgrades in v2.0
+## Architecture & Package Layout
 
-- **Validated ML Pipelines (`sklearn 1.8.0`):**
-  - Treats `RestingBP == 0` (1 row) and `Cholesterol == 0` (172 rows) as missing (`np.nan`), learned strictly inside the training fold with `SimpleImputer(strategy="mean")`, `StandardScaler()`, and `OneHotEncoder(drop="first")`.
-  - **SVM (RBF, CV Winner):** `85.97%` 5-fold CV accuracy (`86.96%` held-out test, `0.9375` ROC-AUC).
-  - **Logistic Regression:** `85.15%` 5-fold CV accuracy (`88.59%` held-out test, `89.86%` F1, `0.9338` ROC-AUC).
-- **Explainable AI & What-If Automation:**
-  - Batched local perturbation feature sensitivity for SVM + exact additive log-odds for Logistic Regression.
-  - One-click **What-If Intervention Simulator** computing risk reductions across blood pressure, cholesterol, glucose, ST depression, and max heart rate targets.
-- **Batch Clinical CSV Screening:**
-  - Upload CSV files or paste patient cohorts (up to 2,000 rows) for simultaneous SVM + LR scoring, zero-imputation flagging, and CSV export.
-- **1-on-1 CardioAgent AI (Pure LLM):**
-  - Context-aware interactive agent grounded in live patient vitals, dual-model scores, XAI drivers, and What-If levers. Supports **Google Gemini** (`GEMINI_API_KEY`, `gemini-4-hydrogen` via Interactions API) and **OpenAI** (`OPENAI_API_KEY`).
+```text
+Heart/
+├── app.py                     # Clean Flask controller routes
+├── train_heart.py             # Leakage-free training, scaling ablation, A/B & DCA telemetry
+├── core/
+│   ├── features.py            # HeartClinicalFeatureEngineer (8 biomarkers + missingness flags)
+│   ├── research_stats.py      # McNemar's test, 1000-sample paired bootstrap, ECE/Brier, DCA
+│   ├── ml_service.py          # Multi-model inference, XAI perturbations, What-If, Batch screening
+│   ├── agent_service.py       # Autonomous 2-pass CardioCoach AI driving live UI tools
+│   └── llm_client.py          # Resilient Gemini (4 Hydrogen -> 3.5 Flash Lite) / OpenAI client
+└── tests/
+    └── test_heart_app.py      # Pytest integration suite
+```
 
-## Running Locally
+## Key ML & Statistical Upgrades in v3.0
+
+- **Domain Feature Extraction (`HeartClinicalFeatureEngineer`):**
+  - Captures explicit `Missing_Cholesterol` (`172` rows) & `Missing_RestingBP` (`1` row) before training-fold imputation.
+  - Computes 6 clinical physiology indicators inside every CV fold: `HR_Reserve_Pct`, `Rate_Pressure_Product`, `Age_Oldpeak_Interaction`, `BP_Chol_Risk_Index`, `High_Oldpeak_Flag`, and `Exercise_Stress_Score`.
+- **Scaling Ablation (`5-Fold StratifiedKFold`):**
+  - Compares `StandardScaler`, `RobustScaler`, and `PowerTransformer(method="yeo-johnson")` across raw (11) vs engineered (19) features; Yeo-Johnson boosts SVM CV accuracy from `85.97%` to `86.38%` (`89.13%` test, `0.9425` AUC).
+- **Hybrid Stacked Ensemble Champion:**
+  - Blends Engineered SVM + Engineered LogReg + Calibrated Gradient Boosting to achieve **`90.22%` held-out accuracy**, **`0.9446` ROC-AUC**, and **`0.0814` Brier Score** (`95.6%` bootstrap Brier win rate over Baseline SVM).
+- **Autonomous AI Concierge (`CardioCoach AI`):**
+  - Proactive 3-second hesitation support for everyday users and 2-pass LLM automation (`/api/agent/chat`) executing vitals population, What-If targets, threshold sweeps, and live A/B comparisons on screen.
+
+## Running Locally & Tests
 
 ```bash
 pip install -r requirements.txt
-python train_heart.py   # Optional: artifacts are pre-generated
-python app.py           # http://127.0.0.1:5002
+pytest tests/test_heart_app.py -v
+python app.py   # http://127.0.0.1:5002
 ```
-
-## Deployment & Uptime
-
-- **Render:** Configured via `render.yaml` (`gunicorn app:app --bind 0.0.0.0:$PORT`) with `healthCheckPath: /health`.
-- **Vercel:** Configured via `vercel.json` + `api/index.py` with `/api/ping` cron keep-alive.
-- **GitHub Actions Uptime:** `.github/workflows/uptime.yml` pings `/health` every 10 minutes (`CARDIOINSIGHT_HEALTH_URL` secret or default Render URL).
 
 ## Environment Variables
 
-See `.env.example`:
-- `GEMINI_API_KEY` (recommended, uses `gemini-4-hydrogen`)
+Configure via `.env` locally (never committed) or Render/Vercel env vars (see `.env.example`):
+- `GEMINI_API_KEY` (uses `GEMINI_MODEL=gemini-4-hydrogen` with automatic `GEMINI_FALLBACK_MODELS`)
 - `OPENAI_API_KEY` (optional alternative)
-- `LLM_PROVIDER` (`gemini` or `openai`)
 
 > **Disclaimer:** Educational and research analytics tool only. Not an FDA/CE-cleared medical device.

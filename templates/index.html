@@ -87,7 +87,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">CardioInsight AI</h1>
-              <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">Sage Edition</span>
+              <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">Sage v3.0</span>
             </div>
             <div id="header-health-pill" class="text-[11px] text-slate-500 flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -106,7 +106,7 @@
             <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i> Heart Checkup
           </button>
           <button id="tab-btn-research" onclick="switchTab('research')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
-            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> ML Research Lab
+            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> ML Research &amp; A/B Lab
           </button>
           <button id="tab-btn-batch" onclick="switchTab('batch')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="layers" class="w-3.5 h-3.5"></i> Batch CSV
@@ -148,8 +148,11 @@
           <div class="flex items-center gap-2">
             <span class="text-[11px] font-semibold text-slate-500">AI Model:</span>
             <select id="active-model-select" onchange="triggerPrediction()" class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 outline-none focus:border-teal-600">
-              <option value="svm">SVM (CV Winner · 85.97% CV)</option>
-              <option value="logistic">Logistic Regression (88.59% Test)</option>
+              <option value="ensemble" selected>Hybrid Stacked Ensemble (90.22% Test · 0.945 AUC)</option>
+              <option value="eng_et">Engineered ExtraTrees (0.933 CV AUC)</option>
+              <option value="eng_svm">Engineered SVM · Yeo-Johnson (86.38% CV)</option>
+              <option value="svm">SVM Control Baseline (11 Feats · 85.97% CV)</option>
+              <option value="logistic">Logistic Regression Baseline (88.59% Test)</option>
             </select>
           </div>
         </div>
@@ -533,15 +536,20 @@
 
           <div class="grid grid-cols-2 gap-2.5 mt-4 pt-4 border-t border-slate-200 text-left">
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div class="text-[10px] font-mono font-bold text-teal-700 uppercase">SVM (CV Winner)</div>
+              <div class="text-[10px] font-mono font-bold text-slate-600 uppercase">Control: SVM (11 Feats)</div>
               <div id="cmp-svm-prob" class="text-lg font-extrabold text-slate-900 mt-0.5">--%</div>
               <div class="text-[10px] text-slate-500">85.97% CV · 86.96% Test</div>
             </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div class="text-[10px] font-mono font-bold text-sky-700 uppercase">Logistic Regression</div>
-              <div id="cmp-lr-prob" class="text-lg font-extrabold text-slate-900 mt-0.5">--%</div>
-              <div class="text-[10px] text-slate-500">85.15% CV · 88.59% Test</div>
+            <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200">
+              <div class="text-[10px] font-mono font-bold text-teal-800 uppercase">Variant B: Ensemble</div>
+              <div id="cmp-ens-prob" class="text-lg font-extrabold text-teal-900 mt-0.5">--%</div>
+              <div class="text-[10px] text-teal-700">90.22% Test · 0.9446 AUC</div>
             </div>
+          </div>
+
+          <div class="mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px]">
+            <span class="text-slate-600 font-semibold">Baseline LogReg: <strong id="cmp-lr-prob" class="font-mono text-sky-800">--%</strong></span>
+            <span id="ab-live-delta" class="font-mono font-bold text-slate-600">A/B Spread: --</span>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 mt-4">
@@ -565,6 +573,21 @@
             <div class="text-xs text-slate-400 text-center py-6">Complete your checkup to view factor breakdown.</div>
           </div>
         </div>
+
+        <!-- Engineered Clinical Biomarkers Telemetry -->
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-4 h-4 text-teal-700"></i>
+              Engineered Cardiac Biomarkers (8 Signals)
+            </h3>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">Auto-Extracted</span>
+          </div>
+          <p class="text-[11px] text-slate-500">Leakage-free derived ratios computed live inside our feature engineering transformer.</p>
+          <div id="engineered-biomarkers-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="text-xs text-slate-400 text-center py-4 col-span-2">Check your heart values to extract cardiac ratios &amp; stress indices.</div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -574,24 +597,57 @@
     <section id="tab-research" class="hidden space-y-6">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">5-Fold CV Winner</span>
-          <div class="text-xl font-extrabold text-teal-800 mt-1">SVM (RBF)</div>
-          <div class="text-xs text-slate-500 mt-0.5">85.97% CV · 0.9375 ROC-AUC</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Variant B Champion</span>
+          <div class="text-xl font-extrabold text-teal-800 mt-1">Hybrid Ensemble</div>
+          <div class="text-xs text-slate-500 mt-0.5">90.22% Test · 0.9446 AUC · Brier 0.081</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Top Held-Out AUC / F1</span>
-          <div class="text-xl font-extrabold text-sky-800 mt-1">Logistic Regression</div>
-          <div class="text-xs text-slate-500 mt-0.5">88.59% Test · 89.86% F1</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">CV AUC Winner</span>
+          <div class="text-xl font-extrabold text-sky-800 mt-1">Calibrated ExtraTrees</div>
+          <div class="text-xs text-slate-500 mt-0.5">0.9330 CV AUC · ECE 0.0518</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Leakage-Free Imputation</span>
-          <div class="text-xl font-extrabold text-amber-700 mt-1">1 BP · 172 Chol</div>
-          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">Raw 198.8 &rarr; Clean 244.6 mg/dL</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Scaling Winner (SVM CV)</span>
+          <div class="text-xl font-extrabold text-amber-700 mt-1">Yeo-Johnson Power</div>
+          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">86.38% CV · +2.17% Test vs Std</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Stratified Partition</span>
-          <div class="text-xl font-extrabold text-slate-900 mt-1">734 Train / 184 Test</div>
-          <div class="text-xs text-slate-500 mt-0.5">sklearn 1.8.0 · Seed 42</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Bootstrap Brier Win Rate</span>
+          <div class="text-xl font-extrabold text-emerald-700 mt-1" id="kpi-boot-win">95.6% Confidence</div>
+          <div class="text-xs text-slate-500 mt-0.5">1,000 paired bootstrap resamples</div>
+        </div>
+      </div>
+
+      <!-- Statistical A/B Testing & Live Experimentation Arena -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 soft-panel p-6 rounded-2xl space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Statistical A/B Hypothesis Suite (Held-Out n=184)</h2>
+              <p class="text-xs text-slate-500">Paired McNemar significance + 1,000-resample Bootstrap 95% Confidence Intervals.</p>
+            </div>
+            <select id="ab-pair-select" onchange="renderAbStatsPanel()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800">
+              <option value="control_vs_ensemble">Control SVM vs Hybrid Ensemble</option>
+              <option value="control_vs_engineered_svm">Control SVM vs Engineered SVM</option>
+              <option value="baseline_svm_vs_lr">Control SVM vs Baseline LogReg</option>
+            </select>
+          </div>
+          <div id="ab-stats-panel" class="space-y-3">
+            <div class="text-xs text-slate-400">Loading statistical hypothesis metrics...</div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 soft-panel p-6 rounded-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Live Patient A/B Arena</h2>
+              <p class="text-xs text-slate-500">Run Control vs Champion side-by-side on the active patient.</p>
+            </div>
+            <button onclick="runAbArena()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm">Run Live A/B</button>
+          </div>
+          <div id="live-ab-arena" class="space-y-2.5 text-xs text-slate-500">
+            Click <strong>Run Live A/B</strong> to compare Control (11 Raw Feats) against Variant B (19 Engineered Feats Ensemble) on screen.
+          </div>
         </div>
       </div>
 
@@ -600,12 +656,14 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-extrabold text-slate-900">Clinical Decision Threshold Tradeoff Simulator (Held-Out n=184)</h2>
-            <p class="text-xs text-slate-500">Tune the probability cutoff live to inspect Sensitivity (Recall) vs Specificity and false-negative clinical risk.</p>
+            <p class="text-xs text-slate-500">Tune probability cutoff live to inspect Sensitivity, Specificity, and Vickers Clinical Net Benefit.</p>
           </div>
           <div class="flex items-center gap-3">
             <select id="thresh-model" onchange="updateThresholdSim()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
-              <option value="svm">SVM (RBF)</option>
-              <option value="logistic">Logistic Regression</option>
+              <option value="ensemble" selected>Hybrid Ensemble (90.22%)</option>
+              <option value="eng_svm">Engineered SVM (89.13%)</option>
+              <option value="logistic">Logistic Regression (88.59%)</option>
+              <option value="svm">Control SVM (86.96%)</option>
             </select>
             <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
               <span class="text-xs font-bold text-slate-700">Threshold:</span>
@@ -615,28 +673,37 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-7 gap-3">
           <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">Accuracy</div><div id="th-acc" class="text-lg font-extrabold text-slate-900">--%</div></div>
           <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-teal-700">Sensitivity</div><div id="th-sens" class="text-lg font-extrabold text-teal-700">--%</div></div>
           <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-sky-700">Specificity</div><div id="th-spec" class="text-lg font-extrabold text-sky-700">--%</div></div>
           <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">F1-Score</div><div id="th-f1" class="text-lg font-extrabold text-slate-900">--%</div></div>
           <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-emerald-700">TP / TN</div><div id="th-tptn" class="text-sm font-mono font-bold text-emerald-700 mt-1">-- / --</div></div>
           <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-rose-600">FP / FN</div><div id="th-fpfn" class="text-sm font-mono font-bold text-rose-600 mt-1">-- / --</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-indigo-700">Net Benefit</div><div id="th-nb" class="text-sm font-mono font-bold text-indigo-800 mt-1">--</div></div>
         </div>
       </div>
 
-      <!-- Research Charts: Fold Stability, ROC, PR, Feature Importance -->
+      <!-- Research Charts: Fold Stability, ROC, Calibration, Decision Curve, Importances -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">5-Fold CV Accuracy Stability Across Folds</h3>
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">5-Fold CV Accuracy Stability Across Challengers</h3>
           <div class="h-64"><canvas id="chart-val-folds"></canvas></div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Held-Out ROC Curves (SVM vs Logistic Regression)</h3>
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Held-Out ROC Curves (Control vs Engineered vs Ensemble)</h3>
           <div class="h-64"><canvas id="chart-val-roc"></canvas></div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">SVM Global Permutation Importance (Held-Out Accuracy Drop)</h3>
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Probability Calibration (10-Bin Reliability Diagram)</h3>
+          <div class="h-64"><canvas id="chart-val-calibration"></canvas></div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Clinical Decision Curve Analysis (Net Benefit vs Treat-All)</h3>
+          <div class="h-64"><canvas id="chart-val-decision"></canvas></div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Global Permutation Importance (Held-Out Accuracy Drop)</h3>
           <div class="h-64"><canvas id="chart-svm-perm"></canvas></div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
@@ -645,13 +712,34 @@
         </div>
       </div>
 
+      <!-- Feature Extraction & Scaling Ablation Matrix -->
       <div class="soft-panel p-5 rounded-2xl">
-        <h3 class="text-sm font-extrabold text-slate-900 mb-3">Complete Cross-Validation &amp; Held-Out Benchmark Table</h3>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Feature Extraction &amp; Scaling Ablation Study (5-Fold Leakage-Free CV)</h3>
+            <p class="text-xs text-slate-500">Systematic comparison of StandardScaler, RobustScaler (Median/IQR), and Yeo-Johnson PowerTransformer on 11 vs 19 clinical features.</p>
+          </div>
+          <span class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold">Best SVM Scaler: Yeo-Johnson</span>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-slate-100 text-slate-600 border-b border-slate-200">
               <tr>
-                <th class="p-3">Model</th><th class="p-3">CV Acc</th><th class="p-3">CV SD</th><th class="p-3">CV F1</th><th class="p-3">Test Acc</th><th class="p-3">Test F1</th><th class="p-3">Precision</th><th class="p-3">Recall</th><th class="p-3">ROC-AUC</th><th class="p-3">PR-AUC</th>
+                <th class="p-2.5">Feature Space</th><th class="p-2.5">Scaler</th><th class="p-2.5">Estimator</th><th class="p-2.5">CV Acc</th><th class="p-2.5">CV ROC-AUC</th><th class="p-2.5">Test Acc</th><th class="p-2.5">Test ROC-AUC</th>
+              </tr>
+            </thead>
+            <tbody id="ablation-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="soft-panel p-5 rounded-2xl">
+        <h3 class="text-sm font-extrabold text-slate-900 mb-3">Complete Champion &amp; Challenger Cross-Validation Benchmark Matrix</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-100 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="p-3">Model</th><th class="p-3">CV Acc</th><th class="p-3">CV SD</th><th class="p-3">CV AUC</th><th class="p-3">Test Acc</th><th class="p-3">Test F1</th><th class="p-3">ROC-AUC</th><th class="p-3">Brier</th><th class="p-3">ECE</th>
               </tr>
             </thead>
             <tbody id="val-benchmark-tbody" class="divide-y divide-slate-200"></tbody>
@@ -762,8 +850,8 @@
     </section>
 
     <footer class="pt-6 pb-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-      <div>CardioInsight AI · Sage Clinical Edition · Syed Tahir Ahamed R</div>
-      <div class="font-mono text-[11px]">sklearn 1.8.0 · SVM (85.97% CV) + Logistic Regression (88.59% Test)</div>
+      <div>CardioInsight AI v3.0 · Sage Clinical Edition · Syed Tahir Ahamed R</div>
+      <div class="font-mono text-[11px]">sklearn 1.8.0 · Hybrid Ensemble (90.22% Test · 0.945 AUC) + Engineered SVM &amp; Statistical A/B Suite</div>
     </footer>
   </main>
 

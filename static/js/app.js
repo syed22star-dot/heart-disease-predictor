@@ -133,6 +133,9 @@ async function executeUiCommands(commands) {
     } else if (cmd.type === 'run_batch_demo') {
       await runCohortSampleBatch();
       await sleep(150);
+    } else if (cmd.type === 'run_ab_arena') {
+      await runAbArena();
+      await sleep(150);
     }
   }
   if (ctxPill.textContent.includes('operating website')) ctxPill.textContent = prevText;
@@ -149,7 +152,7 @@ async function checkHealth() {
     const data = await res.json();
     const serverLlm = Boolean(data?.llm_agent?.configured);
     const hasSession = Boolean(sessionStorage.getItem('cardio_agent_apikey'));
-    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>SVM (85.97% CV) + LR (88.59% Test) Ready · sklearn ${data.sklearn_version}</span>`;
+    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Ensemble (90.22% Test · 0.945 AUC) + SVM/LR Ready · sklearn ${data.sklearn_version}</span>`;
 
     if (serverLlm || hasSession) {
       badge.textContent = 'Medical LLM Active';
@@ -165,6 +168,7 @@ async function checkHealth() {
 
 /* ---------------- Tabs & Modes ---------------- */
 function switchTab(tabId) {
+  clearTimeout(hesitationTimer);
   ['predictor', 'research', 'batch', 'explorer'].forEach(id => {
     document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tabId);
     document.getElementById(`tab-btn-${id}`).classList.toggle('active', id === tabId);
@@ -408,11 +412,20 @@ function renderPrediction(res, payload) {
   document.getElementById('risk-description').textContent = res.risk_description;
 
   const cmp = res.comparison;
+  const abLive = res.ab_live || {};
+  document.getElementById('active-engine-badge').textContent = res.active_model_label || 'Hybrid Ensemble';
   document.getElementById('cmp-svm-prob').textContent = `${cmp.svm.probability}%`;
   document.getElementById('cmp-lr-prob').textContent = `${cmp.logistic.probability}%`;
+  const ensEl = document.getElementById('cmp-ens-prob');
+  if (ensEl) ensEl.textContent = `${(res.models?.ensemble?.probability ?? res.probability)}%`;
+  const spreadEl = document.getElementById('ab-live-delta');
+  if (spreadEl) {
+    const delta = abLive.delta_prob || 0;
+    spreadEl.textContent = `A/B Delta: ${delta > 0 ? '+' : ''}${delta}%${abLive.decision_flip ? ' (Tier Shift)' : ''}`;
+  }
   const cBadge = document.getElementById('consensus-badge');
-  cBadge.textContent = cmp.agree ? `Models Agree (${cmp.probability_gap}% gap)` : `Borderline Split (${cmp.probability_gap}% gap)`;
-  cBadge.className = cmp.agree
+  cBadge.textContent = (abLive.all_models_agree ?? cmp.agree) ? `Models Agree (${cmp.probability_gap}% spread)` : `Borderline Split (${cmp.probability_gap}% gap)`;
+  cBadge.className = (abLive.all_models_agree ?? cmp.agree)
     ? 'text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200'
     : 'text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
 
@@ -431,6 +444,14 @@ function renderPrediction(res, payload) {
     const width = Math.min(100, Math.round((imp.importance / maxImp) * 100));
     return `<div class="soft-card p-2.5 rounded-xl space-y-1"><div class="flex items-center justify-between text-xs"><span class="font-bold text-slate-800">${escapeHtml(imp.friendly_name)}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isInc ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${isInc ? 'Pushed Up' : 'Kept Lower'} (${imp.contribution > 0 ? '+' : ''}${imp.contribution})</span></div><div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full ${isInc ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${width}%"></div></div></div>`;
   }).join('');
+
+  const bioGrid = document.getElementById('engineered-biomarkers-grid');
+  if (bioGrid && Array.isArray(res.engineered_biomarkers)) {
+    bioGrid.innerHTML = res.engineered_biomarkers.map(b => {
+      const warn = b.status.includes('High') || b.status.includes('Elevated') || b.status.includes('Blunted') || b.status.includes('Monitor');
+      return `<div class="soft-card p-2.5 rounded-xl space-y-0.5" title="${escapeHtml(b.note)}"><div class="flex items-center justify-between"><span class="text-[10px] font-bold text-slate-600">${escapeHtml(b.label)}</span><span class="text-xs font-mono font-extrabold text-slate-900">${escapeHtml(b.value)}</span></div><div class="text-[10px] font-semibold ${warn ? 'text-amber-700' : 'text-teal-700'}">${escapeHtml(b.status)}</div></div>`;
+    }).join('');
+  }
 
   document.getElementById('agent-context-pill').firstElementChild.textContent = `Live Sync: ${payload.Age}y ${payload.Sex} · ${res.probability}% (${res.risk_level})`;
   lucide.createIcons();
@@ -451,19 +472,88 @@ async function runWhatIf(payload) {
 
 function applyPatchFromUri(encoded) { applyPatchObject(JSON.parse(decodeURIComponent(encoded)), true); switchMode('clinical'); showToast('Simulated healthy target in Clinical Sliders!'); }
 
-/* ---------------- ML Research Lab ---------------- */
+/* ---------------- ML Research & A/B Lab ---------------- */
 async function loadBenchmarks() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/benchmarks`);
     benchmarksData = await res.json();
     const tbody = document.getElementById('val-benchmark-tbody');
-    if (benchmarksData?.benchmarks) {
+    if (benchmarksData?.benchmarks && tbody) {
       tbody.innerHTML = benchmarksData.benchmarks.map((b, i) => `
-        <tr class="${i === 0 ? 'bg-teal-50/50' : ''}"><td class="p-3 font-bold text-slate-900">${escapeHtml(b.model)} ${i === 0 ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">CV Winner</span>' : ''}</td><td class="p-3 font-mono font-bold text-teal-800">${(b.cv_accuracy * 100).toFixed(2)}%</td><td class="p-3 font-mono text-slate-500">&plusmn;${(b.cv_accuracy_sd * 100).toFixed(2)}%</td><td class="p-3 font-mono">${(b.cv_f1 * 100).toFixed(2)}%</td><td class="p-3 font-mono font-bold text-sky-800">${(b.test_accuracy * 100).toFixed(2)}%</td><td class="p-3 font-mono">${(b.test_f1 * 100).toFixed(2)}%</td><td class="p-3 font-mono">${(b.test_precision * 100).toFixed(2)}%</td><td class="p-3 font-mono">${(b.test_recall * 100).toFixed(2)}%</td><td class="p-3 font-mono">${b.test_roc_auc.toFixed(4)}</td><td class="p-3 font-mono">${(b.test_pr_auc || 0).toFixed(4)}</td></tr>
+        <tr class="${b.key === 'ensemble' ? 'bg-teal-50/60' : ''}">
+          <td class="p-3 font-bold text-slate-900">${escapeHtml(b.model)} ${b.tier_badge ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">${escapeHtml(b.tier_badge)}</span>` : ''}</td>
+          <td class="p-3 font-mono font-bold text-teal-800">${(b.cv_accuracy * 100).toFixed(2)}%</td>
+          <td class="p-3 font-mono text-slate-500">&plusmn;${(b.cv_accuracy_sd * 100).toFixed(2)}%</td>
+          <td class="p-3 font-mono">${b.cv_roc_auc.toFixed(4)}</td>
+          <td class="p-3 font-mono font-bold text-sky-800">${(b.test_accuracy * 100).toFixed(2)}%</td>
+          <td class="p-3 font-mono">${(b.test_f1 * 100).toFixed(2)}%</td>
+          <td class="p-3 font-mono">${b.test_roc_auc.toFixed(4)}</td>
+          <td class="p-3 font-mono">${(b.brier_score ?? 0).toFixed(4)}</td>
+          <td class="p-3 font-mono">${(b.ece ?? 0).toFixed(4)}</td>
+        </tr>
       `).join('');
     }
-    const aud = benchmarksData?.dataset?.imputation_audit;
-    if (aud) document.getElementById('audit-chol-shift').textContent = `Raw ${aud.cholesterol_raw_mean} -> Clean ${aud.cholesterol_clean_mean} mg/dL`;
+    const abTbody = document.getElementById('ablation-tbody');
+    if (abTbody && Array.isArray(benchmarksData?.scaling_ablation)) {
+      abTbody.innerHTML = benchmarksData.scaling_ablation.map((r, i) => `
+        <tr class="${i === 0 ? 'bg-teal-50/50' : ''}">
+          <td class="p-2.5 font-bold text-slate-800">${escapeHtml(r.feature_set)}</td>
+          <td class="p-2.5 text-slate-700">${escapeHtml(r.scaler)}</td>
+          <td class="p-2.5 font-mono text-slate-700">${escapeHtml(r.estimator)}</td>
+          <td class="p-2.5 font-mono font-bold text-teal-800">${r.cv_accuracy}%</td>
+          <td class="p-2.5 font-mono">${r.cv_roc_auc.toFixed(4)}</td>
+          <td class="p-2.5 font-mono font-bold text-sky-800">${r.test_accuracy}%</td>
+          <td class="p-2.5 font-mono">${r.test_roc_auc.toFixed(4)}</td>
+        </tr>
+      `).join('');
+    }
+    renderAbStatsPanel();
+  } catch (err) { console.error(err); }
+}
+
+function renderAbStatsPanel() {
+  const box = document.getElementById('ab-stats-panel');
+  const pairKey = document.getElementById('ab-pair-select')?.value || 'control_vs_ensemble';
+  const ab = benchmarksData?.ab_tests?.[pairKey];
+  if (!box || !ab) return;
+  const mc = ab.mcnemar || {};
+  const bt = ab.bootstrap || {};
+  const c = mc.contingency || {};
+  box.innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">Test Acc Delta (95% CI)</div><div class="text-sm font-extrabold ${bt.accuracy_delta_pct?.mean >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${bt.accuracy_delta_pct?.mean >= 0 ? '+' : ''}${bt.accuracy_delta_pct?.mean}%</div><div class="text-[10px] font-mono text-slate-500">[${bt.accuracy_delta_pct?.ci_low}%, +${bt.accuracy_delta_pct?.ci_high}%]</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">Brier Delta (Lower Better)</div><div class="text-sm font-extrabold ${bt.brier_delta?.mean <= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${bt.brier_delta?.mean}</div><div class="text-[10px] font-mono text-slate-500">${bt.prob_variant_beats_control_brier}% Boot Win</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">McNemar Exact p-val</div><div class="text-sm font-extrabold text-slate-900 mt-0.5">p = ${mc.p_value}</div><div class="text-[10px] font-mono text-slate-500">${mc.net_wins_for_variant >= 0 ? '+' : ''}${mc.net_wins_for_variant} net discordant</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">AUC Beats Control</div><div class="text-sm font-extrabold text-teal-800 mt-0.5">${bt.prob_variant_beats_control_auc}%</div><div class="text-[10px] font-mono text-slate-500">Across ${bt.n_bootstrap} resamples</div></div>
+    </div>
+    <div class="grid grid-cols-4 gap-2 text-center text-[11px] pt-1">
+      <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="font-mono font-bold text-emerald-800">${c.both_correct}</div><div class="text-slate-600">Both Correct</div></div>
+      <div class="p-2 rounded-lg bg-teal-50 border border-teal-200"><div class="font-mono font-bold text-teal-800">${c.variant_only_correct}</div><div class="text-slate-600">Variant Only Won</div></div>
+      <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><div class="font-mono font-bold text-amber-800">${c.control_only_correct}</div><div class="text-slate-600">Control Only Won</div></div>
+      <div class="p-2 rounded-lg bg-slate-100 border border-slate-200"><div class="font-mono font-bold text-slate-700">${c.both_wrong}</div><div class="text-slate-600">Both Missed</div></div>
+    </div>
+  `;
+}
+
+async function runAbArena() {
+  const box = document.getElementById('live-ab-arena');
+  if (!box) return;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/ab-compare`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...getFormData(), control: 'svm', variant: 'ensemble' }),
+    });
+    const d = await res.json();
+    box.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500 uppercase">Control (Baseline SVM)</div><div class="text-xl font-extrabold text-slate-900 mt-0.5">${d.control.probability}%</div><div class="text-[11px] font-bold text-slate-600">${d.control.risk_level} Risk</div></div>
+        <div class="soft-card p-3 rounded-xl bg-teal-50/70 border-teal-200"><div class="text-[10px] font-mono text-teal-800 uppercase">Variant B (Ensemble)</div><div class="text-xl font-extrabold text-teal-900 mt-0.5">${d.variant.probability}%</div><div class="text-[11px] font-bold text-teal-800">${d.variant.risk_level} Risk</div></div>
+      </div>
+      <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px]">
+        <span>Shift (B &minus; A): <strong class="font-mono text-slate-900">${d.delta_pct > 0 ? '+' : ''}${d.delta_pct}%</strong></span>
+        <span class="font-bold ${d.decision_flip ? 'text-amber-700' : 'text-emerald-700'}">${d.decision_flip ? 'Classification Flip' : 'Unanimous Classification'}</span>
+      </div>
+    `;
   } catch (err) { console.error(err); }
 }
 
@@ -476,35 +566,78 @@ async function updateThresholdSim() {
     document.getElementById('th-acc').textContent = `${d.accuracy}%`; document.getElementById('th-sens').textContent = `${d.sensitivity_recall}%`;
     document.getElementById('th-spec').textContent = `${d.specificity}%`; document.getElementById('th-f1').textContent = `${d.f1}%`;
     document.getElementById('th-tptn').textContent = `${d.tp} / ${d.tn}`; document.getElementById('th-fpfn').textContent = `${d.fp} / ${d.fn}`;
+    const nbEl = document.getElementById('th-nb'); if (nbEl) nbEl.textContent = d.net_benefit !== undefined ? d.net_benefit.toFixed(3) : '--';
   } catch (err) { console.error(err); }
 }
 
 function renderResearchLab() {
   updateThresholdSim();
+  runAbArena();
   if (!benchmarksData?.benchmarks) return;
-  const rows = benchmarksData.benchmarks;
-  const colors = ['#0f766e', '#0284c7', '#d97706', '#64748b'];
+  const rows = benchmarksData.benchmarks.slice(0, 6);
+  const colors = ['#0f766e', '#0284c7', '#059669', '#d97706', '#7c3aed', '#64748b'];
   if (charts.folds) charts.folds.destroy();
   charts.folds = new Chart(document.getElementById('chart-val-folds'), {
     type: 'line',
-    data: { labels: ['Fold 1', 'Fold 2', 'Fold 3', 'Fold 4', 'Fold 5'], datasets: rows.map((b, idx) => ({ label: b.model, data: (b.cv_fold_accuracies || []).map(v => +(v * 100).toFixed(2)), borderColor: colors[idx], backgroundColor: colors[idx], tension: 0.25 })) },
+    data: { labels: ['Fold 1', 'Fold 2', 'Fold 3', 'Fold 4', 'Fold 5'], datasets: rows.map((b, idx) => ({ label: b.model, data: (b.cv_fold_accuracies || []).map(v => +(v * 100).toFixed(2)), borderColor: colors[idx % colors.length], backgroundColor: colors[idx % colors.length], tension: 0.25 })) },
     options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 75, max: 95 } } },
   });
-  const svm = rows.find(r => r.model === 'SVM'), lr = rows.find(r => r.model === 'Logistic Regression');
+  const svm = benchmarksData.benchmarks.find(r => r.key === 'svm');
+  const lr = benchmarksData.benchmarks.find(r => r.key === 'logistic');
+  const eng = benchmarksData.benchmarks.find(r => r.key === 'eng_svm');
+  const ens = benchmarksData.benchmarks.find(r => r.key === 'ensemble');
   if (charts.roc) charts.roc.destroy();
+  const rocSets = [];
+  if (ens) rocSets.push({ label: `Hybrid Ensemble (AUC ${ens.test_roc_auc.toFixed(4)})`, data: ens.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0f766e', borderWidth: 2.5, tension: 0.25, pointRadius: 1 });
+  if (eng) rocSets.push({ label: `Engineered SVM (AUC ${eng.test_roc_auc.toFixed(4)})`, data: eng.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#059669', tension: 0.25, pointRadius: 1 });
+  if (svm) rocSets.push({ label: `Baseline SVM (AUC ${svm.test_roc_auc.toFixed(4)})`, data: svm.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0284c7', borderDash: [5, 3], tension: 0.25, pointRadius: 1 });
+  if (lr) rocSets.push({ label: `Baseline LogReg (AUC ${lr.test_roc_auc.toFixed(4)})`, data: lr.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#d97706', tension: 0.25, pointRadius: 1 });
+  rocSets.push({ label: 'Chance', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 });
   charts.roc = new Chart(document.getElementById('chart-val-roc'), {
     type: 'line',
-    data: { datasets: [
-      { label: `SVM (AUC ${svm.test_roc_auc.toFixed(4)})`, data: svm.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0f766e', tension: 0.25, pointRadius: 1.5 },
-      { label: `Logistic Regression (AUC ${lr.test_roc_auc.toFixed(4)})`, data: lr.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0284c7', tension: 0.25, pointRadius: 1.5 },
-      { label: 'Chance', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 },
-    ] },
+    data: { datasets: rocSets },
     options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', min: 0, max: 1 }, y: { min: 0, max: 1 } } },
   });
-  const perm = benchmarksData.svm_permutation_importance || [];
+
+  if (charts.cal) charts.cal.destroy();
+  const calEl = document.getElementById('chart-val-calibration');
+  if (calEl && ens && svm) {
+    charts.cal = new Chart(calEl, {
+      type: 'line',
+      data: {
+        datasets: [
+          { label: `Hybrid Ensemble (Brier ${ens.brier_score})`, data: ens.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0f766e', backgroundColor: '#0f766e', tension: 0.2, pointRadius: 4 },
+          { label: `Baseline SVM (Brier ${svm.brier_score})`, data: svm.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.2, pointRadius: 3 },
+          { label: 'Perfect Calibration', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 },
+        ],
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Mean Predicted Risk' } }, y: { min: 0, max: 1, title: { display: true, text: 'Observed Positive Rate' } } } },
+    });
+  }
+
+  if (charts.dca) charts.dca.destroy();
+  const dcaEl = document.getElementById('chart-val-decision');
+  const dca = benchmarksData.decision_curve;
+  if (dcaEl && dca) {
+    charts.dca = new Chart(dcaEl, {
+      type: 'line',
+      data: {
+        labels: dca.thresholds,
+        datasets: [
+          { label: 'Hybrid Ensemble', data: dca.models['Hybrid Ensemble'], borderColor: '#0f766e', borderWidth: 2.5, tension: 0.2 },
+          { label: 'Baseline SVM', data: dca.models['Baseline SVM'], borderColor: '#0284c7', tension: 0.2 },
+          { label: 'Treat All', data: dca.treat_all, borderColor: '#f59e0b', borderDash: [5, 3], tension: 0.1, pointRadius: 0 },
+          { label: 'Treat None', data: dca.treat_none, borderColor: '#94a3b8', borderDash: [2, 2], pointRadius: 0 },
+        ],
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: -0.1, max: 0.55 } } },
+    });
+  }
+
+  const perm = benchmarksData.ensemble_permutation_importance || benchmarksData.svm_permutation_importance || [];
   if (charts.perm) charts.perm.destroy();
   charts.perm = new Chart(document.getElementById('chart-svm-perm'), {
-    type: 'bar', data: { labels: perm.map(p => p.feature), datasets: [{ label: 'Accuracy Drop', data: perm.map(p => +(p.importance_mean * 100).toFixed(2)), backgroundColor: '#0f766e', borderRadius: 4 }] },
+    type: 'bar', data: { labels: perm.map(p => p.feature), datasets: [{ label: 'AUC / Acc Importance', data: perm.map(p => +(p.importance_mean * 100).toFixed(2)), backgroundColor: '#0f766e', borderRadius: 4 }] },
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
   });
   const coefs = Object.entries(benchmarksData.lr_coefficients || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -619,6 +752,8 @@ function appendCoachMessage(markdownText, actions = [], quickReplies = [], meta 
 
 async function submitAgentChat(e) {
   e.preventDefault();
+  clearTimeout(hesitationTimer);
+  nudgedTopics.add('welcome_step1');
   const input = document.getElementById('agent-input');
   const msg = input.value.trim();
   if (!msg) return;
