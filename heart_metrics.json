@@ -1,0 +1,700 @@
+{
+  "sklearn_version": "1.8.0",
+  "seed": 42,
+  "dataset": {
+    "raw_rows": 918,
+    "dedup_rows": 918,
+    "duplicates_removed": 0,
+    "train_rows": 734,
+    "test_rows": 184,
+    "zero_resting_bp_count": 1,
+    "zero_cholesterol_count": 172,
+    "imputed_train_means": {
+      "Age": 53.85,
+      "RestingBP": 132.87,
+      "Cholesterol": 246.56,
+      "FastingBS": 0.23,
+      "MaxHR": 136.38,
+      "Oldpeak": 0.87
+    },
+    "age_min": 28,
+    "age_max": 77
+  },
+  "cv_folds": 5,
+  "selected_primary_model": "SVM",
+  "secondary_model": "Logistic Regression",
+  "benchmarks": [
+    {
+      "model": "SVM",
+      "cv_accuracy": 0.859715,
+      "cv_accuracy_sd": 0.043686,
+      "cv_f1": 0.877752,
+      "cv_precision": 0.854694,
+      "cv_recall": 0.904065,
+      "cv_roc_auc": 0.914512,
+      "test_accuracy": 0.869565,
+      "test_f1": 0.884615,
+      "test_precision": 0.867925,
+      "test_recall": 0.901961,
+      "test_roc_auc": 0.93747,
+      "confusion_matrix": [
+        [
+          68,
+          14
+        ],
+        [
+          10,
+          92
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0098
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.1373
+        },
+        {
+          "fpr": 0.0122,
+          "tpr": 0.1373
+        },
+        {
+          "fpr": 0.0122,
+          "tpr": 0.3824
+        },
+        {
+          "fpr": 0.0244,
+          "tpr": 0.3824
+        },
+        {
+          "fpr": 0.0244,
+          "tpr": 0.6863
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.6863
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.7451
+        },
+        {
+          "fpr": 0.0488,
+          "tpr": 0.7451
+        },
+        {
+          "fpr": 0.0488,
+          "tpr": 0.7549
+        },
+        {
+          "fpr": 0.061,
+          "tpr": 0.7549
+        },
+        {
+          "fpr": 0.061,
+          "tpr": 0.8137
+        },
+        {
+          "fpr": 0.0854,
+          "tpr": 0.8137
+        },
+        {
+          "fpr": 0.0854,
+          "tpr": 0.8333
+        },
+        {
+          "fpr": 0.122,
+          "tpr": 0.8333
+        },
+        {
+          "fpr": 0.122,
+          "tpr": 0.8627
+        },
+        {
+          "fpr": 0.1341,
+          "tpr": 0.8627
+        },
+        {
+          "fpr": 0.1341,
+          "tpr": 0.8725
+        },
+        {
+          "fpr": 0.1585,
+          "tpr": 0.8725
+        },
+        {
+          "fpr": 0.1585,
+          "tpr": 0.8824
+        },
+        {
+          "fpr": 0.1707,
+          "tpr": 0.8824
+        },
+        {
+          "fpr": 0.1707,
+          "tpr": 0.902
+        },
+        {
+          "fpr": 0.1829,
+          "tpr": 0.902
+        },
+        {
+          "fpr": 0.1829,
+          "tpr": 0.9118
+        },
+        {
+          "fpr": 0.2073,
+          "tpr": 0.9118
+        },
+        {
+          "fpr": 0.2073,
+          "tpr": 0.9412
+        },
+        {
+          "fpr": 0.2195,
+          "tpr": 0.9412
+        },
+        {
+          "fpr": 0.2195,
+          "tpr": 0.951
+        },
+        {
+          "fpr": 0.3171,
+          "tpr": 0.951
+        },
+        {
+          "fpr": 0.3171,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.3293,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.3293,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.3537,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.3537,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.5976,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.5976,
+          "tpr": 0.9902
+        },
+        {
+          "fpr": 0.8902,
+          "tpr": 0.9902
+        },
+        {
+          "fpr": 0.8902,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    },
+    {
+      "model": "Logistic Regression",
+      "cv_accuracy": 0.851533,
+      "cv_accuracy_sd": 0.032178,
+      "cv_f1": 0.867502,
+      "cv_precision": 0.862463,
+      "cv_recall": 0.874466,
+      "cv_roc_auc": 0.922099,
+      "test_accuracy": 0.88587,
+      "test_f1": 0.898551,
+      "test_precision": 0.885714,
+      "test_recall": 0.911765,
+      "test_roc_auc": 0.933764,
+      "confusion_matrix": [
+        [
+          70,
+          12
+        ],
+        [
+          9,
+          93
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0098
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.2647
+        },
+        {
+          "fpr": 0.0122,
+          "tpr": 0.2647
+        },
+        {
+          "fpr": 0.0122,
+          "tpr": 0.402
+        },
+        {
+          "fpr": 0.0244,
+          "tpr": 0.402
+        },
+        {
+          "fpr": 0.0244,
+          "tpr": 0.5294
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.5294
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.6569
+        },
+        {
+          "fpr": 0.0488,
+          "tpr": 0.6569
+        },
+        {
+          "fpr": 0.0488,
+          "tpr": 0.7255
+        },
+        {
+          "fpr": 0.061,
+          "tpr": 0.7255
+        },
+        {
+          "fpr": 0.061,
+          "tpr": 0.7843
+        },
+        {
+          "fpr": 0.0732,
+          "tpr": 0.7843
+        },
+        {
+          "fpr": 0.0732,
+          "tpr": 0.8235
+        },
+        {
+          "fpr": 0.1098,
+          "tpr": 0.8235
+        },
+        {
+          "fpr": 0.1098,
+          "tpr": 0.8725
+        },
+        {
+          "fpr": 0.122,
+          "tpr": 0.8725
+        },
+        {
+          "fpr": 0.122,
+          "tpr": 0.8922
+        },
+        {
+          "fpr": 0.1463,
+          "tpr": 0.8922
+        },
+        {
+          "fpr": 0.1463,
+          "tpr": 0.9216
+        },
+        {
+          "fpr": 0.1585,
+          "tpr": 0.9216
+        },
+        {
+          "fpr": 0.1585,
+          "tpr": 0.9314
+        },
+        {
+          "fpr": 0.1829,
+          "tpr": 0.9314
+        },
+        {
+          "fpr": 0.1829,
+          "tpr": 0.9412
+        },
+        {
+          "fpr": 0.3537,
+          "tpr": 0.9412
+        },
+        {
+          "fpr": 0.3537,
+          "tpr": 0.951
+        },
+        {
+          "fpr": 0.4268,
+          "tpr": 0.951
+        },
+        {
+          "fpr": 0.4268,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.5,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.5,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.5122,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.5122,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.6585,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.6585,
+          "tpr": 0.9902
+        },
+        {
+          "fpr": 0.7683,
+          "tpr": 0.9902
+        },
+        {
+          "fpr": 0.7683,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    },
+    {
+      "model": "KNN",
+      "cv_accuracy": 0.84199,
+      "cv_accuracy_sd": 0.031607,
+      "cv_f1": 0.861636,
+      "cv_precision": 0.838311,
+      "cv_recall": 0.886721,
+      "cv_roc_auc": 0.886517,
+      "test_accuracy": 0.836957,
+      "test_f1": 0.854369,
+      "test_precision": 0.846154,
+      "test_recall": 0.862745,
+      "test_roc_auc": 0.923661,
+      "confusion_matrix": [
+        [
+          66,
+          16
+        ],
+        [
+          14,
+          88
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.4804
+        },
+        {
+          "fpr": 0.0854,
+          "tpr": 0.7647
+        },
+        {
+          "fpr": 0.1951,
+          "tpr": 0.8627
+        },
+        {
+          "fpr": 0.2683,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.5122,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    },
+    {
+      "model": "Gaussian NB",
+      "cv_accuracy": 0.840658,
+      "cv_accuracy_sd": 0.04146,
+      "cv_f1": 0.856655,
+      "cv_precision": 0.858221,
+      "cv_recall": 0.857242,
+      "cv_roc_auc": 0.915052,
+      "test_accuracy": 0.875,
+      "test_f1": 0.884422,
+      "test_precision": 0.907216,
+      "test_recall": 0.862745,
+      "test_roc_auc": 0.943448,
+      "confusion_matrix": [
+        [
+          73,
+          9
+        ],
+        [
+          14,
+          88
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0098
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.2451
+        },
+        {
+          "fpr": 0.0122,
+          "tpr": 0.2451
+        },
+        {
+          "fpr": 0.0122,
+          "tpr": 0.451
+        },
+        {
+          "fpr": 0.0244,
+          "tpr": 0.451
+        },
+        {
+          "fpr": 0.0244,
+          "tpr": 0.549
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.549
+        },
+        {
+          "fpr": 0.0366,
+          "tpr": 0.6863
+        },
+        {
+          "fpr": 0.0488,
+          "tpr": 0.6863
+        },
+        {
+          "fpr": 0.0488,
+          "tpr": 0.7451
+        },
+        {
+          "fpr": 0.0732,
+          "tpr": 0.7451
+        },
+        {
+          "fpr": 0.0732,
+          "tpr": 0.7647
+        },
+        {
+          "fpr": 0.0854,
+          "tpr": 0.7647
+        },
+        {
+          "fpr": 0.0854,
+          "tpr": 0.8333
+        },
+        {
+          "fpr": 0.0976,
+          "tpr": 0.8333
+        },
+        {
+          "fpr": 0.0976,
+          "tpr": 0.8529
+        },
+        {
+          "fpr": 0.1098,
+          "tpr": 0.8529
+        },
+        {
+          "fpr": 0.1098,
+          "tpr": 0.9118
+        },
+        {
+          "fpr": 0.1341,
+          "tpr": 0.9118
+        },
+        {
+          "fpr": 0.1341,
+          "tpr": 0.9412
+        },
+        {
+          "fpr": 0.1951,
+          "tpr": 0.9412
+        },
+        {
+          "fpr": 0.1951,
+          "tpr": 0.951
+        },
+        {
+          "fpr": 0.2073,
+          "tpr": 0.951
+        },
+        {
+          "fpr": 0.2073,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.2195,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.2195,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.5122,
+          "tpr": 0.9706
+        },
+        {
+          "fpr": 0.5122,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.561,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.561,
+          "tpr": 0.9902
+        },
+        {
+          "fpr": 0.7683,
+          "tpr": 0.9902
+        },
+        {
+          "fpr": 0.7683,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    }
+  ],
+  "feature_names": [
+    "Age",
+    "RestingBP",
+    "Cholesterol",
+    "FastingBS",
+    "MaxHR",
+    "Oldpeak",
+    "Sex_M",
+    "ChestPainType_ATA",
+    "ChestPainType_NAP",
+    "ChestPainType_TA",
+    "RestingECG_Normal",
+    "RestingECG_ST",
+    "ExerciseAngina_Y",
+    "ST_Slope_Flat",
+    "ST_Slope_Up"
+  ],
+  "lr_intercept": -0.089915,
+  "lr_coefficients": {
+    "Age": 0.063819,
+    "RestingBP": -0.032784,
+    "Cholesterol": 0.078701,
+    "FastingBS": 0.522999,
+    "MaxHR": -0.308329,
+    "Oldpeak": 0.25664,
+    "Sex_M": 1.295662,
+    "ChestPainType_ATA": -1.532742,
+    "ChestPainType_NAP": -1.583545,
+    "ChestPainType_TA": -1.124123,
+    "RestingECG_Normal": -0.19113,
+    "RestingECG_ST": -0.146732,
+    "ExerciseAngina_Y": 0.842594,
+    "ST_Slope_Flat": 0.923496,
+    "ST_Slope_Up": -1.379263
+  },
+  "svm_permutation_importance": [
+    {
+      "feature": "ST_Slope",
+      "importance_mean": 0.13551,
+      "importance_std": 0.02214
+    },
+    {
+      "feature": "Oldpeak",
+      "importance_mean": 0.05507,
+      "importance_std": 0.01573
+    },
+    {
+      "feature": "Sex",
+      "importance_mean": 0.03188,
+      "importance_std": 0.00928
+    },
+    {
+      "feature": "ChestPainType",
+      "importance_mean": 0.02319,
+      "importance_std": 0.0141
+    },
+    {
+      "feature": "FastingBS",
+      "importance_mean": 0.01848,
+      "importance_std": 0.01298
+    },
+    {
+      "feature": "MaxHR",
+      "importance_mean": 0.0163,
+      "importance_std": 0.0114
+    },
+    {
+      "feature": "RestingBP",
+      "importance_mean": 0.01159,
+      "importance_std": 0.00885
+    },
+    {
+      "feature": "ExerciseAngina",
+      "importance_mean": 0.0087,
+      "importance_std": 0.00682
+    },
+    {
+      "feature": "Cholesterol",
+      "importance_mean": 0.00362,
+      "importance_std": 0.00785
+    },
+    {
+      "feature": "Age",
+      "importance_mean": 0.00217,
+      "importance_std": 0.01101
+    },
+    {
+      "feature": "RestingECG",
+      "importance_mean": -0.00036,
+      "importance_std": 0.00369
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+name: CardioInsight AI Uptime Keep-Alive
+
+on:
+  schedule:
+    # Pings every 10 minutes to prevent free-tier cold sleep and verify uptime
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping deployed service health endpoint
+        run: |
+          TARGET_URL="${{ secrets.CARDIOINSIGHT_HEALTH_URL }}"
+          if [ -z "$TARGET_URL" ]; then
+            TARGET_URL="https://cardioinsight-ai-7gzi.onrender.com/health"
+          fi
+          echo "Checking $TARGET_URL"
+          HTTP_CODE=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 45 "$TARGET_URL")
+          cat /tmp/health.json
+          echo ""
+          echo "HTTP Status: $HTTP_CODE"
+          test "$HTTP_CODE" -eq 200

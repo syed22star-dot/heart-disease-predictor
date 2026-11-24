@@ -1,0 +1,19 @@
+Original rows: 918 17966
+
+HEART: train/test 734 184
+              model  CV accuracy  CV accuracy SD    CV F1
+                SVM     0.859715        0.043686 0.877752
+Logistic Regression     0.851533        0.032178 0.867502
+                KNN     0.841990        0.031607 0.861636
+        Gaussian NB     0.840658        0.041460 0.856655
+Selected: SVM
+Held-out accuracy: 0.8695652173913043 F1: 0.8846153846153846 Precision: 0.8679245283018868 Recall: 0.9019607843137255
+Logistic Regression held-out accuracy: 0.8858695652173914 F1: 0.8985507246376812
+
+FORD: exact duplicates removed 154 invalid year rows removed 1
+Cleaned rows: 17811 train/test: 14248 3563
+encoding    CV R2  CV R2 SD      CV MAE     CV RMSE
+ One-hot 0.844089  0.010142 1366.815188 1861.910848
+ Ordinal 0.737835  0.006675 1742.625310 2416.240775
+One-hot Held-out R2: 0.8576924949170016 Adjusted R2: 0.856321050707018 MAE: 1351.2944341503523 RMSE: 1808.6877185110675 Features: 34
+Ordinal Held-out R2: 0.7549338742423937 Adjusted R2: 0.7543822341168842 MAE: 1740.3257569141856 RMSE: 2373.5114427192916 Features: 8
