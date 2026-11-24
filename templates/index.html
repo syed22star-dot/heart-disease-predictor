@@ -1,29 +1,24 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="Syed Tahir Ahamed R" />
-  <meta name="description" content="CardioInsight AI v2 — Validated SVM & Logistic Regression Heart Disease Risk Intelligence, What-If Automation, Batch Screening & 1-on-1 CardioAgent AI." />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="CardioInsight AI v2 — Clinical Cardiovascular Intelligence" />
-  <meta property="og:description" content="Validated sklearn 1.8.0 SVM (86.96% test) & Logistic Regression (88.59% test) cardiovascular risk engine with Explainable AI, What-If Automation, Batch CSV Screening, and Interactive AI Agent." />
-  <title>CardioInsight AI v2 | Cardiovascular Intelligence &amp; AI Agent</title>
+  <meta name="description" content="CardioInsight AI — Friendly Everyday Heart Checkup, Data Scientist ML Research Lab (SVM & Logistic Regression), Batch Screening & Proactive CardioCoach AI." />
+  <title>CardioInsight AI | Everyday Heart Checkup &amp; ML Research Lab</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            outfit: ['Outfit', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
             mono: ['JetBrains Mono', 'monospace'],
           }
         }
@@ -32,117 +27,99 @@
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
 </head>
-<body class="antialiased selection:bg-indigo-500/30 selection:text-white">
+<body class="antialiased">
 
-  <!-- Clinical Disclaimer Consent Modal -->
-  <div id="disclaimer-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-50 p-4" style="display: none;">
-    <div class="glass-panel p-7 rounded-2xl max-w-lg w-full border border-indigo-500/25 relative overflow-hidden space-y-5">
-      <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 via-teal-400 to-rose-500"></div>
-      <div class="flex flex-col items-center text-center gap-2">
-        <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-          <i data-lucide="shield-alert" class="w-6 h-6"></i>
-        </div>
-        <h2 class="text-xl font-bold font-outfit text-white">Clinical Disclaimer &amp; Safety Protocol</h2>
-        <p class="text-[11px] font-mono uppercase tracking-widest text-slate-400">CardioInsight AI v2.0 · Educational Platform</p>
+  <!-- Gentle Dismissible Educational Scope Strip -->
+  <div id="scope-banner" class="bg-teal-900 text-teal-50 text-[11px] px-4 py-1.5 flex items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-teal-300 shrink-0"></i>
+        <span><strong>Educational &amp; Research Companion:</strong> Statistical heart risk modeling on 918 UCI records (ages 28–77). Not a medical diagnosis — consult a doctor for medical advice.</span>
       </div>
-      <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-4 text-xs text-slate-300 space-y-3 max-h-60 overflow-y-auto leading-relaxed">
-        <p><strong class="text-white">1. Not a Medical Diagnostic Device:</strong> CardioInsight AI is an educational statistical tool built on the 918-patient UCI Heart Disease dataset. It is not cleared by the FDA, CE, or any medical authority.</p>
-        <p><strong class="text-white">2. Corrected Preprocessing Scope:</strong> Version 2.0 implements training-fold zero-imputation for missing RestingBP and Cholesterol values and was internally evaluated via 5-fold cross-validation (ages 28–77). External clinical validation is required before clinical use.</p>
-        <p><strong class="text-white">3. Always Consult a Physician:</strong> Never use ML risk scores or AI chat guidance as a substitute for direct cardiologist evaluation.</p>
-      </div>
-      <button onclick="acceptDisclaimer()" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-indigo-950/50 transition flex items-center justify-center gap-2">
-        <i data-lucide="check-circle" class="w-4 h-4"></i>
-        I Understand &amp; Accept
-      </button>
+      <button onclick="document.getElementById('scope-banner').classList.add('hidden')" class="text-teal-200 hover:text-white font-semibold underline">Dismiss</button>
     </div>
   </div>
 
   <!-- Agent Settings Modal -->
-  <div id="agent-settings-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="glass-panel rounded-2xl max-w-md w-full p-6 border border-indigo-500/30 space-y-4">
+  <div id="agent-settings-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="soft-panel rounded-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-400"></i>
-          <h3 class="font-outfit font-bold text-white text-base">CardioAgent AI Configuration</h3>
+          <i data-lucide="key-round" class="w-4 h-4 text-teal-700"></i>
+          <h3 class="font-bold text-slate-900 text-base">CardioCoach AI · Optional LLM Key</h3>
         </div>
-        <button onclick="closeAgentSettings()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button onclick="closeAgentSettings()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-xs text-slate-400 leading-relaxed">
-        In production (Render / Vercel), set <code class="font-mono text-indigo-300">GEMINI_API_KEY</code> or <code class="font-mono text-indigo-300">OPENAI_API_KEY</code> in environment variables. For instant testing in this browser session, you can optionally supply a session key below (stored only in <code class="font-mono text-slate-300">sessionStorage</code>).
+      <p class="text-xs text-slate-600 leading-relaxed">
+        CardioCoach AI works out-of-the-box with built-in guided medical triage. To unlock open-ended <strong>Gemini 4 Hydrogen</strong> or <strong>OpenAI</strong> conversations, set <code class="font-mono text-teal-700">GEMINI_API_KEY</code> in Render env vars or paste a session key below:
       </p>
       <div class="space-y-3">
         <div>
-          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Provider</label>
-          <select id="agent-provider-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+          <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Provider</label>
+          <select id="agent-provider-select" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600">
             <option value="gemini">Google Gemini (gemini-4-hydrogen)</option>
             <option value="openai">OpenAI (gpt-4o-mini)</option>
           </select>
         </div>
         <div>
-          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Optional Session API Key</label>
-          <input type="password" id="agent-apikey-input" placeholder="Leave blank if configured in Render/Vercel env vars" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-indigo-500" />
+          <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Session API Key (Optional)</label>
+          <input type="password" id="agent-apikey-input" placeholder="Paste Gemini or OpenAI API key" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 outline-none focus:border-teal-600" />
         </div>
       </div>
       <div class="flex items-center justify-between pt-2">
-        <button onclick="clearAgentKey()" class="text-xs text-rose-400 hover:text-rose-300 font-medium">Clear Session Key</button>
+        <button onclick="clearAgentKey()" class="text-xs text-rose-600 hover:text-rose-700 font-semibold">Clear Key</button>
         <div class="flex gap-2">
-          <button onclick="closeAgentSettings()" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
-          <button onclick="saveAgentSettings()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Save Settings</button>
+          <button onclick="closeAgentSettings()" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800">Cancel</button>
+          <button onclick="saveAgentSettings()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Save</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Top Navigation & Status Bar -->
-  <header class="sticky top-0 z-30 border-b border-slate-800/70 bg-slate-950/75 backdrop-blur-xl">
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500/20 to-rose-500/20 border border-indigo-500/30 flex items-center justify-center">
-            <i data-lucide="heart-pulse" class="w-5 h-5 text-rose-400 heartbeat-element"></i>
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-sky-600 flex items-center justify-center shadow-sm">
+            <i data-lucide="heart-pulse" class="w-5 h-5 text-white heartbeat-element"></i>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-extrabold font-outfit text-white tracking-tight">CardioInsight AI</h1>
-              <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">v2.0</span>
+              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">CardioInsight AI</h1>
+              <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">Sage Edition</span>
             </div>
-            <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-              <span id="header-health-pill" class="inline-flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Checking ML Engine...</span>
-              </span>
-              <span class="text-slate-600">•</span>
-              <button onclick="openDisclaimer()" class="hover:text-indigo-300 transition underline decoration-dotted">Clinical Scope</button>
+            <div id="header-health-pill" class="text-[11px] text-slate-500 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Connecting to ML Engine...</span>
             </div>
           </div>
         </div>
-        <button onclick="toggleAgentDrawer()" class="lg:hidden px-3 py-2 rounded-xl bg-indigo-600/90 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg">
-          <i data-lucide="bot" class="w-4 h-4"></i>
-          AI Agent
+        <button onclick="toggleAgentDrawer()" class="lg:hidden px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="message-circle-heart" class="w-4 h-4"></i> Ask Coach
         </button>
       </div>
 
-      <!-- Workspace Tabs & Agent Trigger -->
-      <div class="flex flex-wrap items-center gap-2">
-        <nav class="flex flex-wrap bg-slate-900/80 p-1 rounded-xl border border-slate-800/80 gap-1" aria-label="Workspace Tabs">
-          <button id="tab-btn-predictor" onclick="switchTab('predictor')" class="nav-tab active px-3 py-1.5 rounded-lg border border-transparent text-xs font-bold flex items-center gap-1.5 text-slate-400 hover:text-white">
-            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Clinical Studio
+      <div class="flex flex-wrap items-center gap-2.5">
+        <nav class="flex flex-wrap bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1" aria-label="Primary Tabs">
+          <button id="tab-btn-predictor" onclick="switchTab('predictor')" class="nav-tab active px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i> Heart Checkup
           </button>
-          <button id="tab-btn-batch" onclick="switchTab('batch')" class="nav-tab px-3 py-1.5 rounded-lg border border-transparent text-xs font-bold flex items-center gap-1.5 text-slate-400 hover:text-white">
-            <i data-lucide="layers" class="w-3.5 h-3.5"></i> Batch Automation
+          <button id="tab-btn-research" onclick="switchTab('research')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> ML Research Lab
           </button>
-          <button id="tab-btn-validation" onclick="switchTab('validation')" class="nav-tab px-3 py-1.5 rounded-lg border border-transparent text-xs font-bold flex items-center gap-1.5 text-slate-400 hover:text-white">
-            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Model Validation
+          <button id="tab-btn-batch" onclick="switchTab('batch')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i> Batch CSV
           </button>
-          <button id="tab-btn-explorer" onclick="switchTab('explorer')" class="nav-tab px-3 py-1.5 rounded-lg border border-transparent text-xs font-bold flex items-center gap-1.5 text-slate-400 hover:text-white">
-            <i data-lucide="database" class="w-3.5 h-3.5"></i> Cohort Explorer
+          <button id="tab-btn-explorer" onclick="switchTab('explorer')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i> Dataset (918)
           </button>
         </nav>
 
-        <button onclick="toggleAgentDrawer()" class="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-bold shadow-lg shadow-indigo-950/50 transition">
+        <button onclick="toggleAgentDrawer()" class="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-sm transition">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          CardioAgent AI
-          <span id="agent-status-dot" class="w-2 h-2 rounded-full bg-amber-300"></span>
+          CardioCoach AI
+          <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
         </button>
       </div>
     </div>
@@ -151,542 +128,591 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
     <!-- =========================================================
-         TAB 1: CLINICAL STUDIO (PREDICTOR + WHAT-IF + XAI)
+         TAB 1: EVERYDAY HEART CHECKUP + CLINICAL STUDIO
          ========================================================= -->
     <section id="tab-predictor" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-      <!-- Left 7 Columns: Assessment Controls -->
+      <!-- Left 7 Cols: Input Experience -->
       <div class="lg:col-span-7 space-y-5">
 
-        <!-- Control Bar: Mode + Active Model Toggle -->
-        <div class="glass-panel p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-2 bg-slate-950/70 p-1 rounded-xl border border-slate-800/80">
-            <button id="mode-quiz-btn" onclick="switchMode('quiz')" class="mode-btn active px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 flex items-center gap-1.5">
-              <i data-lucide="compass" class="w-3.5 h-3.5"></i> Guided Assessment
+        <!-- Mode & Model Switcher -->
+        <div class="soft-panel p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="mode-quiz-btn" onclick="switchMode('quiz')" class="mode-btn active px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 flex items-center gap-1.5">
+              <i data-lucide="compass" class="w-3.5 h-3.5"></i> Everyday Checkup (4 Steps)
             </button>
-            <button id="mode-clinical-btn" onclick="switchMode('clinical')" class="mode-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 flex items-center gap-1.5">
+            <button id="mode-clinical-btn" onclick="switchMode('clinical')" class="mode-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 flex items-center gap-1.5">
               <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Clinical Sliders
             </button>
           </div>
-
           <div class="flex items-center gap-2">
-            <span class="text-[11px] font-mono uppercase text-slate-400">Primary Engine:</span>
-            <select id="active-model-select" onchange="onModelChange()" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-300 outline-none focus:border-indigo-500">
-              <option value="svm">SVM (RBF · 85.97% CV Winner)</option>
+            <span class="text-[11px] font-semibold text-slate-500">AI Model:</span>
+            <select id="active-model-select" onchange="triggerPrediction()" class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 outline-none focus:border-teal-600">
+              <option value="svm">SVM (CV Winner · 85.97% CV)</option>
               <option value="logistic">Logistic Regression (88.59% Test)</option>
             </select>
           </div>
         </div>
 
-        <!-- Guided 4-Step Wizard -->
-        <div id="quiz-container" class="glass-panel p-6 rounded-2xl relative overflow-hidden">
-          <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-indigo-500 to-teal-500"></div>
-          <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-800/70">
+        <!-- Guided Everyday 4-Step Checkup -->
+        <div id="quiz-container" class="soft-panel p-6 rounded-2xl relative overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
             <div>
-              <h2 class="text-lg font-bold font-outfit text-white">Guided Heart Assessment</h2>
-              <p class="text-xs text-slate-400">Step-by-step intake synced directly with the Clinical Sliders and CardioAgent AI.</p>
+              <h2 class="text-lg font-extrabold text-slate-900">Friendly Heart Health Checkup</h2>
+              <p class="text-xs text-slate-500">Plain-English questions — pause &gt;3 seconds on any question and CardioCoach will help you choose!</p>
             </div>
-            <span id="quiz-step-text" class="text-xs font-mono font-bold text-indigo-300 bg-indigo-950/60 px-2.5 py-1 rounded-lg border border-indigo-500/30">Step 1 of 4</span>
+            <span id="quiz-step-text" class="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">Step 1 of 4</span>
           </div>
 
+          <!-- Progress Dots -->
           <div class="flex justify-between max-w-sm mx-auto mb-6">
             <div class="flex items-center w-full">
-              <div id="dot-1" class="step-bubble active w-7 h-7 rounded-full border border-slate-700 flex items-center justify-center text-xs font-bold">1</div>
-              <div id="line-1" class="w-full h-0.5 bg-slate-800"></div>
+              <div id="dot-1" class="step-bubble active w-7 h-7 rounded-full border border-slate-300 flex items-center justify-center text-xs font-bold">1</div>
+              <div id="line-1" class="w-full h-1 bg-slate-200 rounded"></div>
             </div>
             <div class="flex items-center w-full">
-              <div id="dot-2" class="step-bubble w-7 h-7 rounded-full border border-slate-700 flex items-center justify-center text-xs font-bold">2</div>
-              <div id="line-2" class="w-full h-0.5 bg-slate-800"></div>
+              <div id="dot-2" class="step-bubble w-7 h-7 rounded-full border border-slate-300 flex items-center justify-center text-xs font-bold">2</div>
+              <div id="line-2" class="w-full h-1 bg-slate-200 rounded"></div>
             </div>
             <div class="flex items-center w-full">
-              <div id="dot-3" class="step-bubble w-7 h-7 rounded-full border border-slate-700 flex items-center justify-center text-xs font-bold">3</div>
-              <div id="line-3" class="w-full h-0.5 bg-slate-800"></div>
+              <div id="dot-3" class="step-bubble w-7 h-7 rounded-full border border-slate-300 flex items-center justify-center text-xs font-bold">3</div>
+              <div id="line-3" class="w-full h-1 bg-slate-200 rounded"></div>
             </div>
-            <div id="dot-4" class="step-bubble w-7 h-7 rounded-full border border-slate-700 flex items-center justify-center text-xs font-bold">4</div>
+            <div id="dot-4" class="step-bubble w-7 h-7 rounded-full border border-slate-300 flex items-center justify-center text-xs font-bold">4</div>
           </div>
 
-          <!-- Step 1 -->
+          <!-- STEP 1: Basics -->
           <div id="quiz-step-1" class="space-y-4">
-            <div class="input-card p-4 rounded-xl">
-              <label class="text-sm font-bold text-white block mb-2">1. Patient Age (years)</label>
-              <input type="number" id="quiz-Age" min="20" max="100" placeholder="e.g. 52" oninput="syncFromQuiz('Age', this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white font-semibold outline-none focus:border-indigo-500" />
-              <p class="text-[11px] text-slate-400 mt-2">Trained cohort spans ages <strong class="text-slate-200">28 to 77</strong>; out-of-range inputs trigger a cohort caution banner.</p>
+            <div class="input-box p-4 rounded-xl">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-sm font-bold text-slate-900">1. How old are you?</label>
+                <button type="button" onclick="askAgentTopic('Explain how age affects heart checkups')" class="text-[11px] font-semibold text-teal-700 hover:underline">Not sure?</button>
+              </div>
+              <input type="number" id="quiz-Age" min="20" max="100" placeholder="Enter your age (e.g., 45)" onfocus="armHesitation('age')" oninput="syncFromQuiz('Age', this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 font-semibold outline-none focus:border-teal-600" />
+              <p class="text-[11px] text-slate-500 mt-2">Our reference dataset studied people aged 28–77. You can enter any age from 20–100.</p>
             </div>
-            <div class="input-card p-4 rounded-xl">
-              <label class="text-sm font-bold text-white block mb-2.5">2. Biological Sex</label>
+            <div class="input-box p-4 rounded-xl">
+              <label class="text-sm font-bold text-slate-900 block mb-2.5">2. Biological Sex</label>
               <div class="grid grid-cols-2 gap-3">
                 <label class="radio-card">
                   <input type="radio" name="quiz-Sex" value="M" onchange="syncFromQuiz('Sex', 'M')" />
-                  <div class="radio-card-design p-3.5 rounded-xl flex items-center justify-center gap-2 text-sm font-semibold">
-                    <i data-lucide="user" class="w-4 h-4 text-indigo-400"></i> Male
+                  <div class="radio-card-design p-3.5 rounded-xl flex items-center justify-center gap-2 text-sm font-bold">
+                    <i data-lucide="user" class="w-4 h-4 text-sky-600"></i> Male
                   </div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="quiz-Sex" value="F" onchange="syncFromQuiz('Sex', 'F')" />
-                  <div class="radio-card-design p-3.5 rounded-xl flex items-center justify-center gap-2 text-sm font-semibold">
-                    <i data-lucide="user" class="w-4 h-4 text-pink-400"></i> Female
+                  <div class="radio-card-design p-3.5 rounded-xl flex items-center justify-center gap-2 text-sm font-bold">
+                    <i data-lucide="user" class="w-4 h-4 text-rose-500"></i> Female
                   </div>
                 </label>
               </div>
             </div>
           </div>
 
-          <!-- Step 2 -->
+          <!-- STEP 2: How Your Chest Feels -->
           <div id="quiz-step-2" class="hidden space-y-4">
-            <div class="input-card p-4 rounded-xl">
-              <label class="text-sm font-bold text-white block mb-2.5">3. Chest Pain Presentation</label>
+            <div class="input-box p-4 rounded-xl">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-bold text-slate-900">3. Do you experience any chest pain or tightness?</label>
+                <button type="button" onclick="askAgentTopic('Help me choose the right chest pain option')" class="text-[11px] font-semibold text-teal-700 hover:underline">Help me pick</button>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <label class="radio-card">
                   <input type="radio" name="quiz-ChestPainType" value="ASY" onchange="syncFromQuiz('ChestPainType', 'ASY')" />
-                  <div class="radio-card-design p-3 rounded-xl">
-                    <div class="text-xs font-bold text-white">No Chest Pain (ASY)</div>
-                    <div class="text-[11px] text-slate-400">Asymptomatic presentation</div>
+                  <div class="radio-card-design p-3.5 rounded-xl">
+                    <div class="text-xs font-bold text-slate-900">No Chest Pain at All</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Feels completely normal (Asymptomatic)</div>
                   </div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="quiz-ChestPainType" value="ATA" onchange="syncFromQuiz('ChestPainType', 'ATA')" />
-                  <div class="radio-card-design p-3 rounded-xl">
-                    <div class="text-xs font-bold text-white">Atypical Angina (ATA)</div>
-                    <div class="text-[11px] text-slate-400">Mild or non-classic discomfort</div>
+                  <div class="radio-card-design p-3.5 rounded-xl">
+                    <div class="text-xs font-bold text-slate-900">Mild / Brief Discomfort</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Occasional flutter or mild ache (ATA)</div>
                   </div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="quiz-ChestPainType" value="NAP" onchange="syncFromQuiz('ChestPainType', 'NAP')" />
-                  <div class="radio-card-design p-3 rounded-xl">
-                    <div class="text-xs font-bold text-white">Non-Anginal Pain (NAP)</div>
-                    <div class="text-[11px] text-slate-400">Sharp/musculoskeletal chest pain</div>
+                  <div class="radio-card-design p-3.5 rounded-xl">
+                    <div class="text-xs font-bold text-slate-900">Sharp / Poking Pain</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Hurts when pressing or deep breathing (NAP)</div>
                   </div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="quiz-ChestPainType" value="TA" onchange="syncFromQuiz('ChestPainType', 'TA')" />
-                  <div class="radio-card-design p-3 rounded-xl">
-                    <div class="text-xs font-bold text-white">Typical Angina (TA)</div>
-                    <div class="text-[11px] text-slate-400">Classic squeezing exertion pain</div>
+                  <div class="radio-card-design p-3.5 rounded-xl">
+                    <div class="text-xs font-bold text-slate-900">Heavy Squeezing Pressure</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Tight pressure during activity (Typical Angina)</div>
                   </div>
                 </label>
               </div>
             </div>
-            <div class="input-card p-4 rounded-xl">
-              <label class="text-sm font-bold text-white block mb-2.5">4. Chest Tightness During Exercise?</label>
+
+            <div class="input-box p-4 rounded-xl">
+              <label class="text-sm font-bold text-slate-900 block mb-2.5">4. Does walking fast or climbing stairs cause chest tightness?</label>
               <div class="grid grid-cols-2 gap-3">
                 <label class="radio-card">
                   <input type="radio" name="quiz-ExerciseAngina" value="N" onchange="syncFromQuiz('ExerciseAngina', 'N')" />
-                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">No, Never</div>
+                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">No, I feel comfortable</div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="quiz-ExerciseAngina" value="Y" onchange="syncFromQuiz('ExerciseAngina', 'Y')" />
-                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">Yes, During Exertion</div>
+                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">Yes, it feels tight</div>
                 </label>
               </div>
             </div>
           </div>
 
-          <!-- Step 3 -->
+          <!-- STEP 3: BP, Cholesterol & Sugar -->
           <div id="quiz-step-3" class="hidden space-y-4">
-            <div class="input-card p-4 rounded-xl">
-              <div class="flex items-center justify-between mb-2">
-                <label class="text-sm font-bold text-white">5. Resting Systolic Blood Pressure (mmHg)</label>
-                <span id="quiz-bp-desc" class="text-xs font-semibold text-indigo-300"></span>
+            <div class="input-box p-4 rounded-xl">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label class="text-sm font-bold text-slate-900">5. Blood Pressure (Top Number / Systolic)</label>
+                <div class="flex items-center gap-2">
+                  <span id="quiz-bp-desc" class="text-xs font-bold text-teal-700"></span>
+                  <button type="button" onclick="askAgentTopic('I am not sure about my blood pressure reading')" class="px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-[11px] font-bold text-teal-800 hover:bg-teal-100">Help me pick</button>
+                </div>
               </div>
-              <input type="number" id="quiz-BP" min="0" max="250" placeholder="e.g. 130 (0 = auto-impute mean)" oninput="syncFromQuiz('RestingBP', this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white font-semibold outline-none focus:border-indigo-500" />
+              <input type="number" id="quiz-BP" min="0" max="250" placeholder="e.g. 120 (or tap a quick preset below)" onfocus="armHesitation('bp')" oninput="syncFromQuiz('RestingBP', this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 font-semibold outline-none focus:border-teal-600" />
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" onclick="quickSetVital('RestingBP', 118)" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100">Healthy (~118)</button>
+                <button type="button" onclick="quickSetVital('RestingBP', 134)" class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 hover:bg-amber-100">Slightly High (~134)</button>
+                <button type="button" onclick="quickSetVital('RestingBP', 152)" class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-800 hover:bg-rose-100">High BP (~152)</button>
+                <button type="button" onclick="quickSetVital('RestingBP', 0)" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-200">Don't Know (Use Avg)</button>
+              </div>
             </div>
-            <div class="input-card p-4 rounded-xl">
-              <div class="flex items-center justify-between mb-2">
-                <label class="text-sm font-bold text-white">6. Serum Cholesterol (mg/dL)</label>
-                <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                  <input type="checkbox" id="quiz-chol-unknown" onchange="toggleCholUnknown(this.checked)" class="rounded border-slate-700" />
-                  Unknown (Auto-Impute Mean: 246.6)
+
+            <div class="input-box p-4 rounded-xl">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label class="text-sm font-bold text-slate-900">6. Cholesterol Level (mg/dL)</label>
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 cursor-pointer">
+                  <input type="checkbox" id="quiz-chol-unknown" onchange="toggleCholUnknown(this.checked)" class="rounded border-slate-400" />
+                  Never Tested (Use Avg 246.6)
                 </label>
               </div>
-              <input type="number" id="quiz-Chol" min="0" max="600" placeholder="e.g. 220 (0 = auto-impute mean)" oninput="syncFromQuiz('Cholesterol', this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white font-semibold outline-none focus:border-indigo-500" />
-              <div class="flex justify-between text-[11px] text-slate-400 mt-1.5">
-                <span>Desirable &lt; 200 mg/dL</span>
-                <span id="quiz-chol-desc" class="font-semibold"></span>
+              <input type="number" id="quiz-Chol" min="0" max="600" placeholder="e.g. 195 (or check Never Tested above)" onfocus="armHesitation('chol')" oninput="syncFromQuiz('Cholesterol', this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 font-semibold outline-none focus:border-teal-600" />
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" onclick="quickSetVital('Cholesterol', 185)" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100">Normal (&lt;200)</button>
+                <button type="button" onclick="quickSetVital('Cholesterol', 225)" class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 hover:bg-amber-100">Borderline (225)</button>
+                <button type="button" onclick="quickSetVital('Cholesterol', 275)" class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-800 hover:bg-rose-100">High (275)</button>
               </div>
+              <div id="quiz-chol-desc" class="text-[11px] font-bold text-teal-700 mt-1"></div>
             </div>
-            <div class="input-card p-4 rounded-xl">
-              <label class="text-sm font-bold text-white block mb-2.5">7. Fasting Blood Sugar &gt; 120 mg/dL?</label>
+
+            <div class="input-box p-4 rounded-xl">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-bold text-slate-900">7. Have you been told your morning blood sugar is high (&gt;120) or have diabetes?</label>
+                <button type="button" onclick="askAgentTopic('Help me with fasting blood sugar')" class="text-[11px] font-semibold text-teal-700 hover:underline">Not sure?</button>
+              </div>
               <div class="grid grid-cols-2 gap-3">
                 <label class="radio-card">
                   <input type="radio" name="quiz-FastingBS" value="0" onchange="syncFromQuiz('FastingBS', '0')" />
-                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">&le; 120 mg/dL (Normal)</div>
+                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">No / Normal Sugar</div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="quiz-FastingBS" value="1" onchange="syncFromQuiz('FastingBS', '1')" />
-                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">&gt; 120 mg/dL (Elevated)</div>
+                  <div class="radio-card-design p-3 rounded-xl text-center text-xs font-bold">Yes / Prediabetes or Diabetes</div>
                 </label>
               </div>
             </div>
           </div>
 
-          <!-- Step 4 -->
+          <!-- STEP 4: Heart Rate & Scan/ECG (Super Friendly!) -->
           <div id="quiz-step-4" class="hidden space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="input-card p-4 rounded-xl">
-                <div class="flex justify-between items-center mb-1.5">
-                  <label class="text-xs font-bold text-white uppercase tracking-wider">8. Max Heart Rate (bpm)</label>
-                  <span id="quiz-maxhr-desc" class="text-[11px] font-mono text-teal-300"></span>
-                </div>
-                <input type="number" id="quiz-MaxHR" min="50" max="240" placeholder="e.g. 150" oninput="syncFromQuiz('MaxHR', this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold outline-none focus:border-indigo-500" />
+            <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="text-xs text-sky-950 leading-relaxed">
+                <strong class="block text-sky-900">Don't have a hospital ECG or treadmill scan printout?</strong>
+                No problem! Tap the button on the right to apply safe everyday estimates, or ask CardioCoach AI to guide you.
               </div>
-              <div class="input-card p-4 rounded-xl">
-                <label class="text-xs font-bold text-white uppercase tracking-wider block mb-1.5">9. ST Depression (Oldpeak)</label>
-                <input type="number" id="quiz-Oldpeak" min="-2.6" max="6.2" step="0.1" placeholder="e.g. 1.0" oninput="syncFromQuiz('Oldpeak', this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold outline-none focus:border-indigo-500" />
+              <div class="flex shrink-0 gap-2">
+                <button type="button" onclick="applyNoScanDefaults()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold shadow-sm">No Scan · Use Safe Estimate</button>
               </div>
             </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="input-card p-4 rounded-xl">
-                <label class="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2">Resting ECG</label>
+              <div class="input-box p-4 rounded-xl">
+                <div class="flex justify-between items-center mb-1.5">
+                  <label class="text-xs font-bold text-slate-800">8. Highest Heart Rate During Exercise (bpm)</label>
+                  <span id="quiz-maxhr-desc" class="text-[11px] font-mono text-teal-700"></span>
+                </div>
+                <input type="number" id="quiz-MaxHR" min="50" max="240" placeholder="e.g. 155 (Smartwatch / brisk walk)" onfocus="armHesitation('ecg')" oninput="syncFromQuiz('MaxHR', this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 font-semibold outline-none focus:border-teal-600" />
+                <p class="text-[11px] text-slate-500 mt-1">Higher max HR during brisk exercise generally means strong heart fitness.</p>
+              </div>
+              <div class="input-box p-4 rounded-xl">
+                <div class="flex justify-between items-center mb-1.5">
+                  <label class="text-xs font-bold text-slate-800">9. Stress ECG Dip (Oldpeak)</label>
+                  <button type="button" onclick="askAgentTopic('What is Oldpeak and RestingECG?')" class="text-[11px] font-semibold text-teal-700 hover:underline">What is this?</button>
+                </div>
+                <input type="number" id="quiz-Oldpeak" min="-2.6" max="6.2" step="0.1" placeholder="0.0 if no abnormal stress test" onfocus="armHesitation('ecg')" oninput="syncFromQuiz('Oldpeak', this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 font-semibold outline-none focus:border-teal-600" />
+                <p class="text-[11px] text-slate-500 mt-1">Leave at <strong>0.0</strong> if you haven't done a treadmill ECG.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="input-box p-4 rounded-xl">
+                <label class="text-xs font-bold text-slate-800 block mb-2">Resting ECG Report</label>
                 <div class="space-y-2">
                   <label class="radio-card block">
                     <input type="radio" name="quiz-RestingECG" value="Normal" onchange="syncFromQuiz('RestingECG', 'Normal')" />
-                    <div class="radio-card-design p-2.5 rounded-lg text-xs font-semibold">Normal ECG</div>
+                    <div class="radio-card-design p-2.5 rounded-lg text-xs"><strong>Normal / Never Tested</strong><span class="block text-[10px] text-slate-500">Standard healthy heartbeat rhythm</span></div>
                   </label>
                   <label class="radio-card block">
                     <input type="radio" name="quiz-RestingECG" value="ST" onchange="syncFromQuiz('RestingECG', 'ST')" />
-                    <div class="radio-card-design p-2.5 rounded-lg text-xs font-semibold">ST-T Wave Abnormality</div>
+                    <div class="radio-card-design p-2.5 rounded-lg text-xs"><strong>Mild Wave Change (ST-T)</strong><span class="block text-[10px] text-slate-500">Minor ECG wave anomaly noted</span></div>
                   </label>
                   <label class="radio-card block">
                     <input type="radio" name="quiz-RestingECG" value="LVH" onchange="syncFromQuiz('RestingECG', 'LVH')" />
-                    <div class="radio-card-design p-2.5 rounded-lg text-xs font-semibold">Left Ventricular Hypertrophy</div>
+                    <div class="radio-card-design p-2.5 rounded-lg text-xs"><strong>Thickened Wall (LVH)</strong><span class="block text-[10px] text-slate-500">Seen with long-term high BP</span></div>
                   </label>
                 </div>
               </div>
-              <div class="input-card p-4 rounded-xl">
-                <label class="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2">Exercise ST Slope</label>
+
+              <div class="input-box p-4 rounded-xl">
+                <label class="text-xs font-bold text-slate-800 block mb-2">Post-Exercise Heart Recovery (ST Slope)</label>
                 <div class="space-y-2">
                   <label class="radio-card block">
                     <input type="radio" name="quiz-ST_Slope" value="Up" onchange="syncFromQuiz('ST_Slope', 'Up')" />
-                    <div class="radio-card-design p-2.5 rounded-lg text-xs font-semibold">Upsloping (Healthy)</div>
+                    <div class="radio-card-design p-2.5 rounded-lg text-xs"><strong>Healthy Recovery (Up)</strong><span class="block text-[10px] text-slate-500">Normal or no treadmill test done</span></div>
                   </label>
                   <label class="radio-card block">
                     <input type="radio" name="quiz-ST_Slope" value="Flat" onchange="syncFromQuiz('ST_Slope', 'Flat')" />
-                    <div class="radio-card-design p-2.5 rounded-lg text-xs font-semibold">Flat (Borderline Strain)</div>
+                    <div class="radio-card-design p-2.5 rounded-lg text-xs"><strong>Borderline / Flat (Flat)</strong><span class="block text-[10px] text-slate-500">Treadmill scan showed flat recovery</span></div>
                   </label>
                   <label class="radio-card block">
                     <input type="radio" name="quiz-ST_Slope" value="Down" onchange="syncFromQuiz('ST_Slope', 'Down')" />
-                    <div class="radio-card-design p-2.5 rounded-lg text-xs font-semibold">Downsloping (Abnormal)</div>
+                    <div class="radio-card-design p-2.5 rounded-lg text-xs"><strong>Abnormal Dip (Down)</strong><span class="block text-[10px] text-slate-500">Treadmill scan showed drop</span></div>
                   </label>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-between mt-6 pt-4 border-t border-slate-800/70">
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-6 pt-4 border-t border-slate-200">
             <div class="flex items-center gap-2">
-              <button id="quiz-btn-prev" onclick="prevQuizStep()" class="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-35" disabled>Back</button>
-              <button onclick="loadPresetCase('sample_high')" class="px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] font-semibold text-indigo-300 hover:border-indigo-500/50">Load Demo Case</button>
+              <button id="quiz-btn-prev" onclick="prevQuizStep()" class="px-3.5 py-2 rounded-lg bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-40" disabled>Back</button>
+              <button onclick="loadPresetCase('sample_low')" class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">Try Healthy Example</button>
+              <button onclick="loadPresetCase('sample_high')" class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 hover:bg-rose-100">Try High-Risk Example</button>
             </div>
-            <button id="quiz-btn-next" onclick="nextQuizStep()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-indigo-950/50">
+            <button id="quiz-btn-next" onclick="nextQuizStep()" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
               Next Step <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
-        <!-- Clinical Sliders Form -->
-        <div id="clinical-container" class="glass-panel p-6 rounded-2xl relative overflow-hidden hidden">
-          <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-teal-400 to-indigo-500"></div>
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-800/70">
+        <!-- Clinical Sliders Studio -->
+        <div id="clinical-container" class="soft-panel p-6 rounded-2xl hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
             <div>
-              <h2 class="text-lg font-bold font-outfit text-white">Clinical Parameter Studio</h2>
-              <p class="text-xs text-slate-400">Real-time sensitivity adjustments across all 11 UCI clinical biomarkers.</p>
+              <h2 class="text-lg font-extrabold text-slate-900">Clinical Parameter Studio</h2>
+              <p class="text-xs text-slate-500">Interactive real-time sliders across all 11 UCI features.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button onclick="loadPresetCase('sample_low')" class="px-2.5 py-1.5 rounded-lg bg-teal-950/50 border border-teal-500/30 text-[11px] font-semibold text-teal-300 hover:bg-teal-900/50">Healthy Preset</button>
-              <button onclick="loadPresetCase('sample_high')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/50 border border-rose-500/30 text-[11px] font-semibold text-rose-300 hover:bg-rose-900/50">High-Risk Preset</button>
-              <button onclick="resetAllInputs()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center gap-1">
-                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
-              </button>
+            <div class="flex gap-2">
+              <button onclick="loadPresetCase('sample_low')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">Healthy</button>
+              <button onclick="loadPresetCase('sample_high')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800">High-Risk</button>
+              <button onclick="resetAllInputs()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700">Reset</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="input-card p-3.5 rounded-xl">
-              <div class="flex justify-between text-xs mb-1.5">
-                <span class="font-semibold text-slate-300">Age (yrs)</span>
-                <span id="val-Age" class="font-mono font-bold text-white">52</span>
-              </div>
-              <input type="range" id="input-Age" min="25" max="95" value="52" oninput="syncFromClinical('Age', this.value)" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="input-box p-3.5 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-bold text-slate-700">Age (yrs)</span><span id="val-Age" class="font-mono font-bold text-teal-800">50</span></div>
+              <input type="range" id="input-Age" min="25" max="95" value="50" oninput="syncFromClinical('Age', this.value)" />
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <div class="flex justify-between text-xs mb-1.5">
-                <span class="font-semibold text-slate-300">Resting BP (mmHg)</span>
-                <span id="val-RestingBP" class="font-mono font-bold text-white">130</span>
-              </div>
-              <input type="range" id="input-RestingBP" min="0" max="210" value="130" oninput="syncFromClinical('RestingBP', this.value)" />
+            <div class="input-box p-3.5 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-bold text-slate-700">Resting BP (mmHg)</span><span id="val-RestingBP" class="font-mono font-bold text-teal-800">120</span></div>
+              <input type="range" id="input-RestingBP" min="0" max="210" value="120" oninput="syncFromClinical('RestingBP', this.value)" />
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <div class="flex justify-between text-xs mb-1.5">
-                <span class="font-semibold text-slate-300">Cholesterol (0 = Impute)</span>
-                <span id="val-Cholesterol" class="font-mono font-bold text-white">240</span>
-              </div>
-              <input type="range" id="input-Cholesterol" min="0" max="600" value="240" oninput="syncFromClinical('Cholesterol', this.value)" />
+            <div class="input-box p-3.5 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-bold text-slate-700">Cholesterol (0 = Impute)</span><span id="val-Cholesterol" class="font-mono font-bold text-teal-800">200</span></div>
+              <input type="range" id="input-Cholesterol" min="0" max="600" value="200" oninput="syncFromClinical('Cholesterol', this.value)" />
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <div class="flex justify-between text-xs mb-1.5">
-                <span class="font-semibold text-slate-300">Max Heart Rate (bpm)</span>
-                <span id="val-MaxHR" class="font-mono font-bold text-white">142</span>
-              </div>
-              <input type="range" id="input-MaxHR" min="60" max="220" value="142" oninput="syncFromClinical('MaxHR', this.value)" />
+            <div class="input-box p-3.5 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-bold text-slate-700">Max Heart Rate (bpm)</span><span id="val-MaxHR" class="font-mono font-bold text-teal-800">155</span></div>
+              <input type="range" id="input-MaxHR" min="60" max="220" value="155" oninput="syncFromClinical('MaxHR', this.value)" />
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <div class="flex justify-between text-xs mb-1.5">
-                <span class="font-semibold text-slate-300">Oldpeak (ST Depression)</span>
-                <span id="val-Oldpeak" class="font-mono font-bold text-white">1.0</span>
-              </div>
-              <input type="range" id="input-Oldpeak" min="-2.0" max="6.2" step="0.1" value="1.0" oninput="syncFromClinical('Oldpeak', this.value)" />
+            <div class="input-box p-3.5 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-bold text-slate-700">Oldpeak (ECG Shift)</span><span id="val-Oldpeak" class="font-mono font-bold text-teal-800">0.0</span></div>
+              <input type="range" id="input-Oldpeak" min="-2.0" max="6.2" step="0.1" value="0.0" oninput="syncFromClinical('Oldpeak', this.value)" />
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <span class="text-xs font-semibold text-slate-300 block mb-2">Fasting Blood Sugar</span>
+            <div class="input-box p-3.5 rounded-xl">
+              <span class="text-xs font-bold text-slate-700 block mb-1.5">Morning Blood Sugar</span>
               <div class="grid grid-cols-2 gap-2">
-                <label class="radio-card"><input type="radio" name="FastingBS" value="0" onchange="syncFromClinical('FastingBS', '0')" /><div class="radio-card-design py-2 text-center text-xs rounded-lg font-semibold">&le; 120 mg/dL</div></label>
-                <label class="radio-card"><input type="radio" name="FastingBS" value="1" onchange="syncFromClinical('FastingBS', '1')" /><div class="radio-card-design py-2 text-center text-xs rounded-lg font-semibold">&gt; 120 mg/dL</div></label>
+                <label class="radio-card"><input type="radio" name="FastingBS" value="0" onchange="syncFromClinical('FastingBS', '0')" /><div class="radio-card-design py-1.5 text-center text-xs rounded-lg font-bold">&le; 120 Normal</div></label>
+                <label class="radio-card"><input type="radio" name="FastingBS" value="1" onchange="syncFromClinical('FastingBS', '1')" /><div class="radio-card-design py-1.5 text-center text-xs rounded-lg font-bold">&gt; 120 High</div></label>
               </div>
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <span class="text-xs font-semibold text-slate-300 block mb-2">Biological Sex</span>
+            <div class="input-box p-3.5 rounded-xl">
+              <span class="text-xs font-bold text-slate-700 block mb-1.5">Sex</span>
               <div class="grid grid-cols-2 gap-2">
-                <label class="radio-card"><input type="radio" name="Sex" value="M" onchange="syncFromClinical('Sex', 'M')" /><div class="radio-card-design py-2 text-center text-xs rounded-lg font-semibold">Male</div></label>
-                <label class="radio-card"><input type="radio" name="Sex" value="F" onchange="syncFromClinical('Sex', 'F')" /><div class="radio-card-design py-2 text-center text-xs rounded-lg font-semibold">Female</div></label>
+                <label class="radio-card"><input type="radio" name="Sex" value="M" onchange="syncFromClinical('Sex', 'M')" /><div class="radio-card-design py-1.5 text-center text-xs rounded-lg font-bold">Male</div></label>
+                <label class="radio-card"><input type="radio" name="Sex" value="F" onchange="syncFromClinical('Sex', 'F')" /><div class="radio-card-design py-1.5 text-center text-xs rounded-lg font-bold">Female</div></label>
               </div>
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <span class="text-xs font-semibold text-slate-300 block mb-2">Exercise Angina</span>
+            <div class="input-box p-3.5 rounded-xl">
+              <span class="text-xs font-bold text-slate-700 block mb-1.5">Exercise Chest Tightness</span>
               <div class="grid grid-cols-2 gap-2">
-                <label class="radio-card"><input type="radio" name="ExerciseAngina" value="N" onchange="syncFromClinical('ExerciseAngina', 'N')" /><div class="radio-card-design py-2 text-center text-xs rounded-lg font-semibold">No</div></label>
-                <label class="radio-card"><input type="radio" name="ExerciseAngina" value="Y" onchange="syncFromClinical('ExerciseAngina', 'Y')" /><div class="radio-card-design py-2 text-center text-xs rounded-lg font-semibold">Yes</div></label>
+                <label class="radio-card"><input type="radio" name="ExerciseAngina" value="N" onchange="syncFromClinical('ExerciseAngina', 'N')" /><div class="radio-card-design py-1.5 text-center text-xs rounded-lg font-bold">No</div></label>
+                <label class="radio-card"><input type="radio" name="ExerciseAngina" value="Y" onchange="syncFromClinical('ExerciseAngina', 'Y')" /><div class="radio-card-design py-1.5 text-center text-xs rounded-lg font-bold">Yes</div></label>
               </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-            <div class="input-card p-3.5 rounded-xl">
-              <span class="text-xs font-semibold text-slate-300 block mb-2">Chest Pain</span>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="input-box p-3 rounded-xl">
+              <span class="text-xs font-bold text-slate-700 block mb-1.5">Chest Pain</span>
               <div class="grid grid-cols-2 gap-1.5">
-                <label class="radio-card"><input type="radio" name="ChestPainType" value="ASY" onchange="syncFromClinical('ChestPainType', 'ASY')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">ASY</div></label>
-                <label class="radio-card"><input type="radio" name="ChestPainType" value="ATA" onchange="syncFromClinical('ChestPainType', 'ATA')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">ATA</div></label>
-                <label class="radio-card"><input type="radio" name="ChestPainType" value="NAP" onchange="syncFromClinical('ChestPainType', 'NAP')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">NAP</div></label>
-                <label class="radio-card"><input type="radio" name="ChestPainType" value="TA" onchange="syncFromClinical('ChestPainType', 'TA')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">TA</div></label>
+                <label class="radio-card"><input type="radio" name="ChestPainType" value="ASY" onchange="syncFromClinical('ChestPainType', 'ASY')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">None</div></label>
+                <label class="radio-card"><input type="radio" name="ChestPainType" value="ATA" onchange="syncFromClinical('ChestPainType', 'ATA')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Mild</div></label>
+                <label class="radio-card"><input type="radio" name="ChestPainType" value="NAP" onchange="syncFromClinical('ChestPainType', 'NAP')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Sharp</div></label>
+                <label class="radio-card"><input type="radio" name="ChestPainType" value="TA" onchange="syncFromClinical('ChestPainType', 'TA')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Tight</div></label>
               </div>
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <span class="text-xs font-semibold text-slate-300 block mb-2">Resting ECG</span>
+            <div class="input-box p-3 rounded-xl">
+              <span class="text-xs font-bold text-slate-700 block mb-1.5">Resting ECG</span>
               <div class="grid grid-cols-3 gap-1.5">
-                <label class="radio-card"><input type="radio" name="RestingECG" value="Normal" onchange="syncFromClinical('RestingECG', 'Normal')" /><div class="radio-card-design py-2 text-center text-[11px] rounded-lg font-bold">Normal</div></label>
-                <label class="radio-card"><input type="radio" name="RestingECG" value="ST" onchange="syncFromClinical('RestingECG', 'ST')" /><div class="radio-card-design py-2 text-center text-[11px] rounded-lg font-bold">ST</div></label>
-                <label class="radio-card"><input type="radio" name="RestingECG" value="LVH" onchange="syncFromClinical('RestingECG', 'LVH')" /><div class="radio-card-design py-2 text-center text-[11px] rounded-lg font-bold">LVH</div></label>
+                <label class="radio-card"><input type="radio" name="RestingECG" value="Normal" onchange="syncFromClinical('RestingECG', 'Normal')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Normal</div></label>
+                <label class="radio-card"><input type="radio" name="RestingECG" value="ST" onchange="syncFromClinical('RestingECG', 'ST')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">ST</div></label>
+                <label class="radio-card"><input type="radio" name="RestingECG" value="LVH" onchange="syncFromClinical('RestingECG', 'LVH')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">LVH</div></label>
               </div>
             </div>
-            <div class="input-card p-3.5 rounded-xl">
-              <span class="text-xs font-semibold text-slate-300 block mb-2">ST Slope</span>
+            <div class="input-box p-3 rounded-xl">
+              <span class="text-xs font-bold text-slate-700 block mb-1.5">ST Slope</span>
               <div class="grid grid-cols-3 gap-1.5">
-                <label class="radio-card"><input type="radio" name="ST_Slope" value="Up" onchange="syncFromClinical('ST_Slope', 'Up')" /><div class="radio-card-design py-2 text-center text-[11px] rounded-lg font-bold">Up</div></label>
-                <label class="radio-card"><input type="radio" name="ST_Slope" value="Flat" onchange="syncFromClinical('ST_Slope', 'Flat')" /><div class="radio-card-design py-2 text-center text-[11px] rounded-lg font-bold">Flat</div></label>
-                <label class="radio-card"><input type="radio" name="ST_Slope" value="Down" onchange="syncFromClinical('ST_Slope', 'Down')" /><div class="radio-card-design py-2 text-center text-[11px] rounded-lg font-bold">Down</div></label>
+                <label class="radio-card"><input type="radio" name="ST_Slope" value="Up" onchange="syncFromClinical('ST_Slope', 'Up')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Up</div></label>
+                <label class="radio-card"><input type="radio" name="ST_Slope" value="Flat" onchange="syncFromClinical('ST_Slope', 'Flat')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Flat</div></label>
+                <label class="radio-card"><input type="radio" name="ST_Slope" value="Down" onchange="syncFromClinical('ST_Slope', 'Down')" /><div class="radio-card-design py-1.5 text-center text-[11px] rounded-lg font-bold">Down</div></label>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Automated Counterfactual What-If Simulator -->
-        <div class="glass-panel p-6 rounded-2xl relative overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <!-- Plain-English What-If Simulator -->
+        <div class="soft-panel p-6 rounded-2xl space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-bold font-outfit text-white flex items-center gap-2">
-                <i data-lucide="wand-2" class="w-4 h-4 text-teal-400"></i>
-                Automated What-If Intervention Simulator
+              <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="wand-2" class="w-4 h-4 text-teal-700"></i>
+                How Could Healthy Changes Lower Your Score?
               </h3>
-              <p class="text-xs text-slate-400">Simulate modifiable lifestyle &amp; clinical levers in one click to see live risk reduction.</p>
+              <p class="text-xs text-slate-500">Tap <strong>Simulate</strong> on any row to see how lowering BP, Cholesterol, or Blood Sugar impacts your score.</p>
             </div>
-            <button onclick="runWhatIf()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-teal-500/50 text-[11px] font-bold text-teal-300 transition">Refresh Levers</button>
           </div>
-          <div id="whatif-container" class="space-y-2.5">
-            <div class="text-xs text-slate-500 py-4 text-center">Run an assessment to generate automated counterfactual levers.</div>
+          <div id="whatif-container" class="space-y-2">
+            <div class="text-xs text-slate-500 py-4 text-center">Complete the 4 quick steps above (or try a preset example) to view personalized What-If levers.</div>
           </div>
         </div>
       </div>
 
-      <!-- Right 5 Columns: Gauge + Consensus + XAI + Glossary -->
+      <!-- Right 5 Cols: Risk Gauge & Friendly Drivers -->
       <div class="lg:col-span-5 space-y-5">
-
-        <!-- Dual-Model Risk Gauge -->
-        <div class="glass-panel p-6 rounded-2xl text-center relative overflow-hidden">
+        <div class="soft-panel p-6 rounded-2xl text-center">
           <div class="flex items-center justify-between mb-3">
-            <span id="active-engine-badge" class="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">SVM · CV Winner</span>
-            <span id="consensus-badge" class="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-full bg-slate-900 text-slate-400 border border-slate-800">Awaiting Input</span>
+            <span id="active-engine-badge" class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">SVM · CV Winner</span>
+            <span id="consensus-badge" class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Ready</span>
           </div>
 
-          <div class="relative w-48 h-48 mx-auto flex items-center justify-center bg-slate-950/60 rounded-full border border-slate-800/80 shadow-inner">
+          <div class="relative w-48 h-48 mx-auto flex items-center justify-center bg-slate-50 rounded-full border border-slate-200 shadow-inner">
             <svg class="w-full h-full -rotate-90 p-2" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="41" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="6"></circle>
-              <circle id="gauge-circle" class="circle-progress" cx="50" cy="50" r="41" fill="none" stroke="#6366f1" stroke-width="7" stroke-dasharray="257.6" stroke-dashoffset="257.6" stroke-linecap="round"></circle>
+              <circle cx="50" cy="50" r="41" fill="none" stroke="#e2e8f0" stroke-width="7"></circle>
+              <circle id="gauge-circle" class="circle-progress" cx="50" cy="50" r="41" fill="none" stroke="#0f766e" stroke-width="7" stroke-dasharray="257.6" stroke-dashoffset="257.6" stroke-linecap="round"></circle>
             </svg>
             <div class="absolute flex flex-col items-center">
-              <i id="beating-heart" data-lucide="heart" class="w-5 h-5 text-slate-500 mb-1"></i>
-              <span class="text-[9px] font-mono uppercase tracking-widest text-slate-400">Risk Score</span>
-              <span id="risk-percentage" class="text-3xl font-extrabold font-outfit text-white">--%</span>
-              <span id="risk-badge" class="mt-1 px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-slate-900 border border-slate-700 text-slate-400">Awaiting</span>
+              <i id="beating-heart" data-lucide="heart" class="w-5 h-5 text-slate-400 mb-1"></i>
+              <span class="text-[9px] font-bold uppercase tracking-widest text-slate-500">Risk Indicator</span>
+              <span id="risk-percentage" class="text-3xl font-extrabold text-slate-900">--%</span>
+              <span id="risk-badge" class="mt-1 px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-slate-100 border border-slate-200 text-slate-500">Awaiting</span>
             </div>
           </div>
 
-          <p id="risk-description" class="text-xs text-slate-300 leading-relaxed mt-4 min-h-[3rem]">
-            Complete the guided assessment or adjust sliders to run live SVM &amp; Logistic Regression screening.
+          <p id="risk-description" class="text-xs text-slate-600 leading-relaxed mt-4 min-h-[3rem]">
+            Answer the 4 simple checkup steps on the left — or tap <strong>Try Healthy Example</strong> — to see your score in plain English.
           </p>
 
-          <!-- Warning / Imputation Alerts -->
           <div id="prediction-warnings" class="hidden mt-3 text-left space-y-1.5"></div>
 
-          <!-- Dual-Model Side-by-Side Comparison Strip -->
-          <div class="grid grid-cols-2 gap-2.5 mt-4 pt-4 border-t border-slate-800/70 text-left">
-            <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <div class="text-[10px] font-mono text-indigo-300 uppercase">SVM (CV Winner)</div>
-              <div id="cmp-svm-prob" class="text-lg font-extrabold font-outfit text-white mt-0.5">--%</div>
-              <div class="text-[10px] text-slate-400">85.97% CV · 86.96% Test</div>
+          <div class="grid grid-cols-2 gap-2.5 mt-4 pt-4 border-t border-slate-200 text-left">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-mono font-bold text-teal-700 uppercase">SVM (CV Winner)</div>
+              <div id="cmp-svm-prob" class="text-lg font-extrabold text-slate-900 mt-0.5">--%</div>
+              <div class="text-[10px] text-slate-500">85.97% CV · 86.96% Test</div>
             </div>
-            <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <div class="text-[10px] font-mono text-teal-300 uppercase">Logistic Regression</div>
-              <div id="cmp-lr-prob" class="text-lg font-extrabold font-outfit text-white mt-0.5">--%</div>
-              <div class="text-[10px] text-slate-400">85.15% CV · 88.59% Test</div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-mono font-bold text-sky-700 uppercase">Logistic Regression</div>
+              <div id="cmp-lr-prob" class="text-lg font-extrabold text-slate-900 mt-0.5">--%</div>
+              <div class="text-[10px] text-slate-500">85.15% CV · 88.59% Test</div>
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 mt-4">
-            <button onclick="openAgentWithPrompt('Explain my live risk score, top drivers, and what-if levers step by step.')" class="py-2.5 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="bot" class="w-3.5 h-3.5"></i> Ask AI Agent
+            <button onclick="askAgentTopic('Explain my current risk score in plain English')" class="py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="bot" class="w-3.5 h-3.5"></i> Explain With AI
             </button>
-            <button onclick="printClinicalReport()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Report
+            <button onclick="printClinicalReport()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Summary
             </button>
           </div>
         </div>
 
-        <!-- Explainable AI Feature Drivers -->
-        <div class="glass-panel p-5 rounded-2xl">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-bold font-outfit text-white flex items-center gap-2">
-              <i data-lucide="sparkles" class="w-4 h-4 text-teal-400"></i>
-              Explainable AI Feature Drivers
-            </h3>
-            <span id="xai-method-label" class="text-[10px] font-mono text-slate-400">SVM Perturbation</span>
+        <!-- Plain-English Drivers -->
+        <div class="soft-panel p-5 rounded-2xl">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="text-sm font-extrabold text-slate-900">What Shaped This Result?</h3>
+            <span id="xai-method-label" class="text-[10px] font-mono text-slate-500">Feature Sensitivity</span>
           </div>
-          <p class="text-[11px] text-slate-400 mb-3">Directional impact pushing risk upward (rose) or downward (teal) relative to cohort baseline.</p>
+          <p class="text-[11px] text-slate-500 mb-3">Coral bars pushed risk higher; green bars helped keep risk lower.</p>
           <div id="impact-container" class="space-y-2 max-h-72 overflow-y-auto pr-1">
-            <div class="text-xs text-slate-500 text-center py-6">Awaiting patient assessment...</div>
+            <div class="text-xs text-slate-400 text-center py-6">Complete your checkup to view factor breakdown.</div>
           </div>
         </div>
-
-        <!-- Glossary -->
-        <div class="glass-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-bold font-outfit text-white mb-3 flex items-center gap-2">
-            <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i> Clinical Biomarker Guide
-          </h3>
-          <div class="space-y-2 text-xs text-slate-300">
-            <details class="border-b border-slate-800/70 pb-2">
-              <summary class="cursor-pointer font-semibold text-white">RestingBP &amp; Cholesterol Zero-Imputation</summary>
-              <p class="text-[11px] text-slate-400 mt-1.5">In the raw UCI repository, 1 RestingBP and 172 Cholesterol entries were recorded as 0 (missing). Version 2.0 automatically treats 0 as missing and imputes using the training-fold mean (132.87 mmHg / 246.56 mg/dL) without data leakage.</p>
-            </details>
-            <details class="border-b border-slate-800/70 pb-2">
-              <summary class="cursor-pointer font-semibold text-white">ST Slope &amp; Oldpeak (Exercise Stress)</summary>
-              <p class="text-[11px] text-slate-400 mt-1.5">Upsloping ST recovery is typical in healthy exercise response, whereas Flat or Downsloping recovery paired with elevated Oldpeak ST depression strongly correlates with myocardial ischemia.</p>
-            </details>
-            <details>
-              <summary class="cursor-pointer font-semibold text-white">Chest Pain Categories (ASY / ATA / NAP / TA)</summary>
-              <p class="text-[11px] text-slate-400 mt-1.5">Note that silent/asymptomatic ischemia (ASY) accounts for a high share of positive cases in the UCI cohort alongside Typical Angina (TA).</p>
-            </details>
-          </div>
-        </div>
-
       </div>
     </section>
 
     <!-- =========================================================
-         TAB 2: BATCH CLINICAL AUTOMATION
+         TAB 2: DATA SCIENTIST & ML RESEARCH LAB
+         ========================================================= -->
+    <section id="tab-research" class="hidden space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="soft-panel p-5 rounded-2xl">
+          <span class="text-[10px] font-mono uppercase text-slate-500">5-Fold CV Winner</span>
+          <div class="text-xl font-extrabold text-teal-800 mt-1">SVM (RBF)</div>
+          <div class="text-xs text-slate-500 mt-0.5">85.97% CV · 0.9375 ROC-AUC</div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <span class="text-[10px] font-mono uppercase text-slate-500">Top Held-Out AUC / F1</span>
+          <div class="text-xl font-extrabold text-sky-800 mt-1">Logistic Regression</div>
+          <div class="text-xs text-slate-500 mt-0.5">88.59% Test · 89.86% F1</div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <span class="text-[10px] font-mono uppercase text-slate-500">Leakage-Free Imputation</span>
+          <div class="text-xl font-extrabold text-amber-700 mt-1">1 BP · 172 Chol</div>
+          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">Raw 198.8 &rarr; Clean 244.6 mg/dL</div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <span class="text-[10px] font-mono uppercase text-slate-500">Stratified Partition</span>
+          <div class="text-xl font-extrabold text-slate-900 mt-1">734 Train / 184 Test</div>
+          <div class="text-xs text-slate-500 mt-0.5">sklearn 1.8.0 · Seed 42</div>
+        </div>
+      </div>
+
+      <!-- Interactive Threshold Tradeoff Simulator (Real Held-Out Test Set) -->
+      <div class="soft-panel p-6 rounded-2xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Clinical Decision Threshold Tradeoff Simulator (Held-Out n=184)</h2>
+            <p class="text-xs text-slate-500">Tune the probability cutoff live to inspect Sensitivity (Recall) vs Specificity and false-negative clinical risk.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <select id="thresh-model" onchange="updateThresholdSim()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
+              <option value="svm">SVM (RBF)</option>
+              <option value="logistic">Logistic Regression</option>
+            </select>
+            <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+              <span class="text-xs font-bold text-slate-700">Threshold:</span>
+              <input type="range" id="thresh-slider" min="0.10" max="0.90" step="0.05" value="0.50" oninput="updateThresholdSim()" class="w-28" />
+              <span id="thresh-val" class="font-mono text-xs font-bold text-teal-800">0.50</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">Accuracy</div><div id="th-acc" class="text-lg font-extrabold text-slate-900">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-teal-700">Sensitivity</div><div id="th-sens" class="text-lg font-extrabold text-teal-700">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-sky-700">Specificity</div><div id="th-spec" class="text-lg font-extrabold text-sky-700">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">F1-Score</div><div id="th-f1" class="text-lg font-extrabold text-slate-900">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-emerald-700">TP / TN</div><div id="th-tptn" class="text-sm font-mono font-bold text-emerald-700 mt-1">-- / --</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-rose-600">FP / FN</div><div id="th-fpfn" class="text-sm font-mono font-bold text-rose-600 mt-1">-- / --</div></div>
+        </div>
+      </div>
+
+      <!-- Research Charts: Fold Stability, ROC, PR, Feature Importance -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="soft-panel p-5 rounded-2xl">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">5-Fold CV Accuracy Stability Across Folds</h3>
+          <div class="h-64"><canvas id="chart-val-folds"></canvas></div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Held-Out ROC Curves (SVM vs Logistic Regression)</h3>
+          <div class="h-64"><canvas id="chart-val-roc"></canvas></div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">SVM Global Permutation Importance (Held-Out Accuracy Drop)</h3>
+          <div class="h-64"><canvas id="chart-svm-perm"></canvas></div>
+        </div>
+        <div class="soft-panel p-5 rounded-2xl">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Logistic Regression Standardized Log-Odds Coefficients</h3>
+          <div class="h-64"><canvas id="chart-lr-coefs"></canvas></div>
+        </div>
+      </div>
+
+      <div class="soft-panel p-5 rounded-2xl">
+        <h3 class="text-sm font-extrabold text-slate-900 mb-3">Complete Cross-Validation &amp; Held-Out Benchmark Table</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-100 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="p-3">Model</th><th class="p-3">CV Acc</th><th class="p-3">CV SD</th><th class="p-3">CV F1</th><th class="p-3">Test Acc</th><th class="p-3">Test F1</th><th class="p-3">Precision</th><th class="p-3">Recall</th><th class="p-3">ROC-AUC</th><th class="p-3">PR-AUC</th>
+              </tr>
+            </thead>
+            <tbody id="val-benchmark-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: BATCH CSV AUTOMATION
          ========================================================= -->
     <section id="tab-batch" class="hidden space-y-6">
-      <div class="glass-panel p-6 rounded-2xl space-y-5">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="soft-panel p-6 rounded-2xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold font-outfit text-white flex items-center gap-2">
-              <i data-lucide="layers" class="w-5 h-5 text-indigo-400"></i>
-              Batch Clinical CSV Automation
-            </h2>
-            <p class="text-xs text-slate-400 mt-1">Screen up to 2,000 patient records in one pass using both SVM &amp; Logistic Regression with automatic 0-vital imputation.</p>
+            <h2 class="text-xl font-extrabold text-slate-900">Batch Patient CSV Screening</h2>
+            <p class="text-xs text-slate-500">Upload a CSV file or test with 30 UCI cohort records. Missing 0-values are auto-imputed cleanly.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="downloadSampleBatchCsv()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500/50 text-xs font-bold text-slate-200 flex items-center gap-1.5">
-              <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Sample CSV Template
-            </button>
-            <button onclick="runCohortSampleBatch()" class="px-3.5 py-2 rounded-xl bg-indigo-600/25 border border-indigo-500/40 hover:bg-indigo-600/35 text-xs font-bold text-indigo-200 flex items-center gap-1.5">
-              <i data-lucide="play" class="w-3.5 h-3.5"></i> Run 30-Patient Demo Batch
-            </button>
+            <button onclick="downloadSampleBatchCsv()" class="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-200">Sample CSV Template</button>
+            <button onclick="runCohortSampleBatch()" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-xs font-bold text-white">Run 30-Patient Demo Batch</button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <label class="input-card rounded-2xl p-6 border-dashed border-2 border-slate-700 hover:border-indigo-500/60 cursor-pointer flex flex-col items-center justify-center text-center gap-2">
-            <i data-lucide="upload-cloud" class="w-8 h-8 text-indigo-400"></i>
-            <span class="text-sm font-bold text-white">Upload Patient CSV File</span>
-            <span class="text-xs text-slate-400">Required columns: Age, Sex, ChestPainType, RestingBP, Cholesterol, FastingBS, RestingECG, MaxHR, ExerciseAngina, Oldpeak, ST_Slope</span>
-            <input type="file" id="batch-file-input" accept=".csv" class="hidden" onchange="handleBatchFileUpload(this.files[0])" />
+          <label class="soft-card rounded-2xl p-6 border-dashed border-2 border-slate-300 hover:border-teal-600 cursor-pointer flex flex-col items-center justify-center text-center gap-2">
+            <i data-lucide="upload-cloud" class="w-8 h-8 text-teal-700"></i>
+            <span class="text-sm font-bold text-slate-900">Upload Patient CSV File</span>
+            <span class="text-xs text-slate-500">Columns: Age, Sex, ChestPainType, RestingBP, Cholesterol, FastingBS, RestingECG, MaxHR, ExerciseAngina, Oldpeak, ST_Slope</span>
+            <input type="file" accept=".csv" class="hidden" onchange="handleBatchFileUpload(this.files[0])" />
           </label>
-          <div class="input-card rounded-2xl p-4 flex flex-col gap-2">
+          <div class="soft-card rounded-2xl p-4 flex flex-col gap-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Or Paste CSV Text</span>
-              <button onclick="runPastedBatch()" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold">Run Screening</button>
+              <span class="text-xs font-bold text-slate-700 uppercase">Or Paste CSV Rows</span>
+              <button onclick="runPastedBatch()" class="px-3 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">Run Screening</button>
             </div>
-            <textarea id="batch-csv-textarea" rows="5" placeholder="Age,Sex,ChestPainType,RestingBP,Cholesterol,FastingBS,RestingECG,MaxHR,ExerciseAngina,Oldpeak,ST_Slope&#10;54,M,ASY,140,0,0,Normal,120,Y,2.0,Flat" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 outline-none focus:border-teal-500"></textarea>
+            <textarea id="batch-csv-textarea" rows="4" placeholder="Age,Sex,ChestPainType,RestingBP,Cholesterol,FastingBS,RestingECG,MaxHR,ExerciseAngina,Oldpeak,ST_Slope&#10;54,M,ASY,140,0,0,Normal,120,Y,2.0,Flat" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-800 outline-none focus:border-teal-600"></textarea>
           </div>
         </div>
       </div>
 
-      <!-- Batch KPIs + Results -->
-      <div id="batch-results-panel" class="hidden space-y-5">
+      <div id="batch-results-panel" class="hidden space-y-4">
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <div class="glass-panel p-4 rounded-xl">
-            <span class="text-[10px] font-mono uppercase text-slate-400">Total Screened</span>
-            <div id="batch-kpi-total" class="text-2xl font-extrabold font-outfit text-white mt-1">0</div>
-          </div>
-          <div class="glass-panel p-4 rounded-xl">
-            <span class="text-[10px] font-mono uppercase text-rose-400">High Risk (&ge;70%)</span>
-            <div id="batch-kpi-high" class="text-2xl font-extrabold font-outfit text-rose-400 mt-1">0</div>
-          </div>
-          <div class="glass-panel p-4 rounded-xl">
-            <span class="text-[10px] font-mono uppercase text-amber-400">Moderate Risk</span>
-            <div id="batch-kpi-mod" class="text-2xl font-extrabold font-outfit text-amber-400 mt-1">0</div>
-          </div>
-          <div class="glass-panel p-4 rounded-xl">
-            <span class="text-[10px] font-mono uppercase text-teal-400">Model Agreement</span>
-            <div id="batch-kpi-agree" class="text-2xl font-extrabold font-outfit text-teal-300 mt-1">0%</div>
-          </div>
-          <div class="glass-panel p-4 rounded-xl">
-            <span class="text-[10px] font-mono uppercase text-indigo-300">Auto-Imputed Rows</span>
-            <div id="batch-kpi-imputed" class="text-2xl font-extrabold font-outfit text-indigo-300 mt-1">0</div>
-          </div>
+          <div class="soft-panel p-4 rounded-xl"><span class="text-[10px] font-mono uppercase text-slate-500">Total</span><div id="batch-kpi-total" class="text-2xl font-extrabold text-slate-900">0</div></div>
+          <div class="soft-panel p-4 rounded-xl"><span class="text-[10px] font-mono uppercase text-rose-600">High Risk</span><div id="batch-kpi-high" class="text-2xl font-extrabold text-rose-600">0</div></div>
+          <div class="soft-panel p-4 rounded-xl"><span class="text-[10px] font-mono uppercase text-amber-600">Moderate</span><div id="batch-kpi-mod" class="text-2xl font-extrabold text-amber-600">0</div></div>
+          <div class="soft-panel p-4 rounded-xl"><span class="text-[10px] font-mono uppercase text-teal-700">Agreement</span><div id="batch-kpi-agree" class="text-2xl font-extrabold text-teal-700">0%</div></div>
+          <div class="soft-panel p-4 rounded-xl"><span class="text-[10px] font-mono uppercase text-sky-700">Imputed</span><div id="batch-kpi-imputed" class="text-2xl font-extrabold text-sky-700">0</div></div>
         </div>
 
-        <div class="glass-panel p-5 rounded-2xl">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 class="text-base font-bold font-outfit text-white">Screened Cohort Results</h3>
-            <button onclick="downloadBatchResultsCsv()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Screened CSV
-            </button>
+        <div class="soft-panel p-5 rounded-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">Screened Patients</h3>
+            <button onclick="downloadBatchResultsCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Export Screened CSV</button>
           </div>
-          <div class="overflow-x-auto rounded-xl border border-slate-800/80 max-h-96">
+          <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-96">
             <table class="w-full text-left text-xs border-collapse">
-              <thead class="bg-slate-950/90 text-slate-400 sticky top-0">
-                <tr>
-                  <th class="p-3">#</th>
-                  <th class="p-3">Age / Sex</th>
-                  <th class="p-3">CP / Slope</th>
-                  <th class="p-3">BP / Chol</th>
-                  <th class="p-3">SVM Risk</th>
-                  <th class="p-3">LR Risk</th>
-                  <th class="p-3">Tier</th>
-                  <th class="p-3">Imputed</th>
-                  <th class="p-3 text-right">Inspect</th>
-                </tr>
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr><th class="p-3">#</th><th class="p-3">Age / Sex</th><th class="p-3">CP / Slope</th><th class="p-3">BP / Chol</th><th class="p-3">SVM</th><th class="p-3">LR</th><th class="p-3">Tier</th><th class="p-3">Imputed</th><th class="p-3 text-right">Inspect</th></tr>
               </thead>
-              <tbody id="batch-table-body" class="divide-y divide-slate-800/60"></tbody>
+              <tbody id="batch-table-body" class="divide-y divide-slate-200"></tbody>
             </table>
           </div>
         </div>
@@ -694,240 +720,107 @@
     </section>
 
     <!-- =========================================================
-         TAB 3: VALIDATION BENCHMARKS & ROC
-         ========================================================= -->
-    <section id="tab-validation" class="hidden space-y-6">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">CV Winner (5-Fold)</span>
-          <div class="text-xl font-extrabold font-outfit text-indigo-300 mt-1">SVM (RBF)</div>
-          <div id="val-svm-cv" class="text-xs text-slate-400 mt-1">85.97% CV · 86.96% Test</div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">Top Held-Out Accuracy</span>
-          <div class="text-xl font-extrabold font-outfit text-teal-300 mt-1">Logistic Regression</div>
-          <div id="val-lr-test" class="text-xs text-slate-400 mt-1">88.59% Test · 89.86% F1</div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">Leakage-Free Partition</span>
-          <div class="text-xl font-extrabold font-outfit text-white mt-1">734 / 184</div>
-          <div class="text-xs text-slate-400 mt-1">80/20 Stratified Split (Seed 42)</div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">Zero-Value Imputation</span>
-          <div id="val-zero-audit" class="text-xl font-extrabold font-outfit text-amber-300 mt-1">1 BP · 172 Chol</div>
-          <div class="text-xs text-slate-400 mt-1">Training-fold mean learned only</div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="glass-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">5-Fold CV vs Held-Out Accuracy</h3>
-          <div class="h-72"><canvas id="chart-val-models"></canvas></div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">Held-Out ROC Curves (SVM vs Logistic Regression)</h3>
-          <div class="h-72"><canvas id="chart-val-roc"></canvas></div>
-        </div>
-      </div>
-
-      <div class="glass-panel p-5 rounded-2xl">
-        <h3 class="text-base font-bold font-outfit text-white mb-3">Complete Cross-Validation &amp; Held-Out Benchmark Table</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-slate-950/80 text-slate-400 border-b border-slate-800">
-              <tr>
-                <th class="p-3">Model</th>
-                <th class="p-3">CV Accuracy</th>
-                <th class="p-3">CV SD</th>
-                <th class="p-3">CV F1</th>
-                <th class="p-3">Test Accuracy</th>
-                <th class="p-3">Test F1</th>
-                <th class="p-3">Precision</th>
-                <th class="p-3">Recall</th>
-                <th class="p-3">ROC-AUC</th>
-              </tr>
-            </thead>
-            <tbody id="val-benchmark-tbody" class="divide-y divide-slate-800/60"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- =========================================================
-         TAB 4: COHORT EXPLORER & ANALYTICS
+         TAB 4: DATASET EXPLORER (918 RECORDS)
          ========================================================= -->
     <section id="tab-explorer" class="hidden space-y-6">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">UCI Records</span>
-          <div id="stat-total" class="text-3xl font-extrabold font-outfit text-white mt-1">--</div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">Disease Rate</span>
-          <div id="stat-rate" class="text-3xl font-extrabold font-outfit text-rose-400 mt-1">--</div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">Average Age</span>
-          <div id="stat-age" class="text-3xl font-extrabold font-outfit text-white mt-1">--</div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-400">Clean Mean Cholesterol</span>
-          <div id="stat-chol" class="text-3xl font-extrabold font-outfit text-teal-400 mt-1">--</div>
-        </div>
+        <div class="soft-panel p-5 rounded-2xl"><span class="text-[10px] font-mono uppercase text-slate-500">UCI Records</span><div id="stat-total" class="text-3xl font-extrabold text-slate-900 mt-1">--</div></div>
+        <div class="soft-panel p-5 rounded-2xl"><span class="text-[10px] font-mono uppercase text-slate-500">Positive Rate</span><div id="stat-rate" class="text-3xl font-extrabold text-rose-600 mt-1">--</div></div>
+        <div class="soft-panel p-5 rounded-2xl"><span class="text-[10px] font-mono uppercase text-slate-500">Average Age</span><div id="stat-age" class="text-3xl font-extrabold text-slate-900 mt-1">--</div></div>
+        <div class="soft-panel p-5 rounded-2xl"><span class="text-[10px] font-mono uppercase text-slate-500">Clean Mean Chol</span><div id="stat-chol" class="text-3xl font-extrabold text-teal-700 mt-1">--</div></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="glass-panel p-5 rounded-2xl lg:col-span-2">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">Age Group Distribution</h3>
-          <div class="h-64"><canvas id="chart-age"></canvas></div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">Feature Correlations (Cleaned)</h3>
-          <div class="h-64"><canvas id="chart-correlation"></canvas></div>
-        </div>
+        <div class="soft-panel p-5 rounded-2xl lg:col-span-2"><h3 class="text-sm font-extrabold text-slate-900 mb-3">Age Group Distribution</h3><div class="h-60"><canvas id="chart-age"></canvas></div></div>
+        <div class="soft-panel p-5 rounded-2xl"><h3 class="text-sm font-extrabold text-slate-900 mb-3">Cleaned Feature Correlations</h3><div class="h-60"><canvas id="chart-correlation"></canvas></div></div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="glass-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">Chest Pain Type vs Disease</h3>
-          <div class="h-56"><canvas id="chart-cp"></canvas></div>
-        </div>
-        <div class="glass-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">ST Slope vs Disease</h3>
-          <div class="h-56"><canvas id="chart-slope"></canvas></div>
-        </div>
-      </div>
-
-      <div class="glass-panel p-5 rounded-2xl space-y-4">
+      <div class="soft-panel p-5 rounded-2xl space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 class="text-base font-bold font-outfit text-white">Full 918-Patient UCI Explorer</h3>
-            <p class="text-xs text-slate-400">Search any patient record and load their vitals straight into the Clinical Studio.</p>
+            <h3 class="text-base font-extrabold text-slate-900">Patient Dataset Explorer</h3>
+            <p class="text-xs text-slate-500">Search any record and load it straight into the Heart Checkup Studio.</p>
           </div>
-          <input type="text" id="db-search" oninput="filterTable()" placeholder="Search ID, name, age, chest pain, slope..." class="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-xs text-white outline-none focus:border-indigo-500 w-full sm:w-72" />
+          <input type="text" id="db-search" oninput="filterTable()" placeholder="Search ID, name, age, chest pain..." class="bg-slate-50 border border-slate-300 rounded-xl px-4 py-2 text-xs text-slate-900 outline-none focus:border-teal-600 w-full sm:w-72" />
         </div>
-        <div class="overflow-x-auto rounded-xl border border-slate-800/80">
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
           <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-slate-950/90 text-slate-400 border-b border-slate-800">
-              <tr>
-                <th class="p-3">ID</th>
-                <th class="p-3">Case Name</th>
-                <th class="p-3">Age / Sex</th>
-                <th class="p-3">CP</th>
-                <th class="p-3">BP</th>
-                <th class="p-3">Chol</th>
-                <th class="p-3">MaxHR</th>
-                <th class="p-3">Oldpeak</th>
-                <th class="p-3">Slope</th>
-                <th class="p-3">Outcome</th>
-                <th class="p-3 text-right">Action</th>
-              </tr>
+            <thead class="bg-slate-100 text-slate-600 border-b border-slate-200">
+              <tr><th class="p-3">ID</th><th class="p-3">Case Name</th><th class="p-3">Age / Sex</th><th class="p-3">CP</th><th class="p-3">BP</th><th class="p-3">Chol</th><th class="p-3">MaxHR</th><th class="p-3">Oldpeak</th><th class="p-3">Slope</th><th class="p-3">Outcome</th><th class="p-3 text-right">Action</th></tr>
             </thead>
-            <tbody id="table-body" class="divide-y divide-slate-800/60"></tbody>
+            <tbody id="table-body" class="divide-y divide-slate-200"></tbody>
           </table>
         </div>
-        <div class="flex items-center justify-between text-xs text-slate-400">
+        <div class="flex items-center justify-between text-xs text-slate-500">
           <span id="table-info">Loading...</span>
           <div class="flex gap-2">
-            <button id="btn-prev" onclick="prevPage()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 disabled:opacity-40">Previous</button>
-            <button id="btn-next" onclick="nextPage()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 disabled:opacity-40">Next</button>
+            <button id="btn-prev" onclick="prevPage()" class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-300 disabled:opacity-40">Previous</button>
+            <button id="btn-next" onclick="nextPage()" class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-300 disabled:opacity-40">Next</button>
           </div>
         </div>
       </div>
     </section>
 
-    <footer class="pt-6 pb-8 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-      <div>CardioInsight AI v2.0 · Educational Clinical Analytics · Syed Tahir Ahamed R</div>
-      <div class="font-mono text-[11px] text-slate-400">sklearn 1.8.0 · SVM (86.96% Test) + Logistic Regression (88.59% Test)</div>
+    <footer class="pt-6 pb-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>CardioInsight AI · Sage Clinical Edition · Syed Tahir Ahamed R</div>
+      <div class="font-mono text-[11px]">sklearn 1.8.0 · SVM (85.97% CV) + Logistic Regression (88.59% Test)</div>
     </footer>
   </main>
 
-  <!-- Floating AI Agent Trigger (Desktop/Mobile) -->
-  <button onclick="toggleAgentDrawer()" id="agent-fab" class="fixed bottom-5 right-5 z-40 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-bold shadow-2xl shadow-indigo-950/80 flex items-center gap-2 transition transform hover:scale-105">
-    <i data-lucide="bot" class="w-4 h-4"></i>
-    <span>CardioAgent AI</span>
+  <!-- Floating CardioCoach AI Concierge Trigger -->
+  <button onclick="toggleAgentDrawer()" class="fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-xl flex items-center gap-2 transition transform hover:scale-105">
+    <i data-lucide="message-circle-heart" class="w-4 h-4"></i>
+    <span>CardioCoach AI</span>
   </button>
 
-  <!-- 1-on-1 Interactive CardioAgent AI Slide-Over Drawer -->
-  <aside id="agent-drawer" class="agent-drawer closed fixed top-0 right-0 h-full w-full sm:w-[430px] z-50 glass-panel border-l border-indigo-500/30 flex flex-col">
-    <div class="p-4 border-b border-slate-800/80 flex items-center justify-between bg-slate-950/70">
+  <!-- Proactive Pop-Out 1-on-1 CardioCoach AI Concierge Widget -->
+  <aside id="agent-drawer" class="agent-drawer closed fixed bottom-20 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[410px] h-[540px] max-h-[78vh] z-50 soft-panel rounded-2xl border border-teal-200 flex flex-col overflow-hidden shadow-2xl">
+    <div class="p-3.5 bg-gradient-to-r from-teal-700 to-sky-700 text-white flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-teal-500 flex items-center justify-center text-white">
-          <i data-lucide="bot" class="w-5 h-5"></i>
+        <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
+          <i data-lucide="bot" class="w-4 h-4 text-white"></i>
         </div>
         <div>
-          <h3 class="text-sm font-bold font-outfit text-white">CardioAgent AI (1-on-1)</h3>
-          <p id="agent-subtitle" class="text-[11px] text-slate-400">Powered by Gemini / OpenAI · Synced to Vitals</p>
+          <h3 class="text-sm font-bold leading-tight">CardioCoach AI</h3>
+          <p class="text-[10px] text-teal-100">Active Guide · Asks &amp; Helps Fill Vitals</p>
         </div>
       </div>
-      <div class="flex items-center gap-1.5">
-        <button onclick="openAgentSettings()" title="API Key & Provider Settings" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"><i data-lucide="key-round" class="w-3.5 h-3.5"></i></button>
-        <button onclick="clearAgentChat()" title="Clear Conversation" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-        <button onclick="toggleAgentDrawer()" title="Close" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <div class="flex items-center gap-1">
+        <button onclick="openAgentSettings()" title="LLM Key Settings" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="key-round" class="w-3.5 h-3.5"></i></button>
+        <button onclick="resetAgentGreeting()" title="Restart Guide" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+        <button onclick="toggleAgentDrawer()" title="Minimize" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="minus" class="w-4 h-4"></i></button>
       </div>
     </div>
 
-    <!-- Live Telemetry Context Banner -->
-    <div id="agent-context-pill" class="px-4 py-2 bg-indigo-950/40 border-b border-indigo-500/20 text-[11px] font-mono text-indigo-200 flex items-center justify-between">
-      <span>Live Telemetry: Awaiting Assessment</span>
-      <span id="agent-key-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-amber-300">Checking Key...</span>
+    <div id="agent-context-pill" class="px-3.5 py-1.5 bg-teal-50 border-b border-teal-100 text-[11px] font-mono text-teal-900 flex items-center justify-between">
+      <span>Live Sync: Waiting for checkup</span>
+      <span id="agent-key-badge" class="text-[10px] px-2 py-0.5 rounded bg-white border border-teal-200 text-teal-700">Guided Ready</span>
     </div>
 
-    <!-- Messages -->
-    <div id="agent-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
-      <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 text-slate-200 leading-relaxed">
-        <p class="font-bold text-indigo-300 mb-1">Welcome to CardioAgent AI</p>
-        <p>I am continuously synced with your active clinical vitals, both SVM &amp; Logistic Regression scores, XAI feature drivers, and What-If simulations. Ask me to walk you through your assessment or explain any cardiac parameter!</p>
-      </div>
-    </div>
+    <div id="agent-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs bg-slate-50/60"></div>
 
-    <!-- Quick Prompt Chips -->
-    <div class="px-4 py-2 border-t border-slate-800/70 flex gap-1.5 overflow-x-auto">
-      <button onclick="sendQuickPrompt('Explain my current risk score and top 3 drivers clearly.')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 hover:border-indigo-500 text-[11px] text-slate-200">Explain My Risk</button>
-      <button onclick="sendQuickPrompt('Why do SVM and Logistic Regression agree or differ on my profile?')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 hover:border-indigo-500 text-[11px] text-slate-200">SVM vs LR</button>
-      <button onclick="sendQuickPrompt('Which modifiable vital change lowers my risk most according to the What-If simulator?')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 hover:border-indigo-500 text-[11px] text-slate-200">Top What-If Lever</button>
-      <button onclick="sendQuickPrompt('Guide me step-by-step on what RestingECG and ST_Slope mean.')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 hover:border-indigo-500 text-[11px] text-slate-200">Explain ECG/Slope</button>
-    </div>
-
-    <!-- Chat Input -->
-    <form id="agent-form" onsubmit="submitAgentChat(event)" class="p-3 border-t border-slate-800 bg-slate-950/80 flex items-center gap-2">
-      <input type="text" id="agent-input" placeholder="Ask CardioAgent about your vitals or risk..." class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none focus:border-indigo-500" />
-      <button type="submit" id="agent-send-btn" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1">
+    <form onsubmit="submitAgentChat(event)" class="p-2.5 border-t border-slate-200 bg-white flex items-center gap-2">
+      <input type="text" id="agent-input" placeholder="Ask about BP, ECG, sugar, or your risk..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600" />
+      <button type="submit" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
         <i data-lucide="send" class="w-3.5 h-3.5"></i>
       </button>
     </form>
   </aside>
 
-  <!-- Printable Clinical Report Template -->
+  <!-- Printable Summary -->
   <div id="print-template" class="hidden">
-    <div style="font-family: Inter, sans-serif; color: #0f172a; padding: 36px; max-width: 780px; margin: 0 auto; background: #fff;">
-      <div style="border-bottom: 2px solid #4f46e5; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between;">
-        <div>
-          <h1 style="margin: 0; color: #4f46e5; font-size: 24px;">CardioInsight AI v2.0</h1>
-          <p style="margin: 4px 0 0; font-size: 13px; color: #475569;">Cardiovascular Risk &amp; Explainable AI Summary</p>
-        </div>
-        <div style="text-align: right; font-size: 12px; color: #475569;">
-          <div id="print-engine" style="font-weight: 700; color: #0f172a;">Engine: SVM + Logistic Regression</div>
-          <div id="print-date">Date</div>
-        </div>
+    <div style="font-family: Inter, sans-serif; color: #0f172a; padding: 36px; max-width: 760px; margin: 0 auto;">
+      <h1 style="margin:0; color:#0f766e;">CardioInsight AI — Heart Checkup Summary</h1>
+      <p id="print-date" style="font-size:12px; color:#64748b;"></p>
+      <div style="background:#f0fdfa; border:1px solid #99f6e4; padding:16px; border-radius:10px; margin:16px 0;">
+        <div id="print-prob" style="font-size:28px; font-weight:800; color:#0f766e;">--%</div>
+        <div id="print-badge" style="font-weight:700; font-size:12px;"></div>
+        <p id="print-description" style="font-size:13px; margin:8px 0 0;"></p>
+        <p id="print-consensus" style="font-size:12px; color:#0369a1; margin:6px 0 0;"></p>
       </div>
-      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
-        <div style="max-width: 72%;">
-          <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">Assessment Summary</div>
-          <p id="print-description" style="margin: 0; font-size: 13px; color: #334155;"></p>
-          <p id="print-consensus" style="margin: 6px 0 0; font-size: 12px; color: #4f46e5; font-weight: 600;"></p>
-        </div>
-        <div style="text-align: center;">
-          <div id="print-prob" style="font-size: 30px; font-weight: 800; color: #4f46e5;">--%</div>
-          <div id="print-badge" style="font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; display: inline-block;">RISK</div>
-        </div>
-      </div>
-      <h3 style="font-size: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">Patient Vitals</h3>
-      <table id="print-vitals-table" style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px;"></table>
-      <h3 style="font-size: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">Top Risk Drivers</h3>
-      <div id="print-drivers" style="margin-bottom: 24px;"></div>
-      <p style="font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px;">Disclaimer: Educational statistical model (UCI 918 records, ages 28–77). Not a medical diagnosis. Consult a physician.</p>
+      <table id="print-vitals-table" style="width:100%; font-size:12px; border-collapse:collapse; margin-bottom:16px;"></table>
+      <div id="print-drivers"></div>
+      <p style="font-size:11px; color:#64748b; margin-top:20px;">Educational statistical assessment only. Not a medical diagnosis.</p>
     </div>
   </div>
 
