@@ -4,8 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="Syed Tahir Ahamed R" />
-  <meta name="description" content="CardioInsight AI — Friendly Everyday Heart Checkup, Data Scientist ML Research Lab (SVM & Logistic Regression), Batch Screening & Proactive CardioCoach AI." />
-  <title>CardioInsight AI | Everyday Heart Checkup &amp; ML Research Lab</title>
+  <meta name="description" content="HeartScore — Free Heart Age Calculator, Everyday Cardiovascular Risk Check, Safe Walking Pulse Zone & Doctor Visit Prep." />
+  <meta name="keywords" content="heart age calculator, heart risk check, blood pressure risk score, walking heart rate zone, doctor visit heart questions, heartscore" />
+  <meta property="og:title" content="HeartScore — Free Heart Age Calculator &amp; Risk Check" />
+  <meta property="og:description" content="Check your modeled Heart Strain Age, find your safest daily walking pulse zone, and get personalized questions for your next doctor visit." />
+  <title>HeartScore — Free Heart Age Calculator, Risk Check &amp; Walking Zone</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -46,12 +49,12 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="key-round" class="w-4 h-4 text-teal-700"></i>
-          <h3 class="font-bold text-slate-900 text-base">CardioCoach AI · Optional LLM Key</h3>
+          <h3 class="font-bold text-slate-900 text-base">Heart Guide · Optional LLM Key</h3>
         </div>
         <button onclick="closeAgentSettings()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        CardioCoach AI works out-of-the-box with built-in guided medical triage. To unlock open-ended <strong>Gemini 4 Hydrogen</strong> or <strong>OpenAI</strong> conversations, set <code class="font-mono text-teal-700">GEMINI_API_KEY</code> in Render env vars or paste a session key below:
+        Heart Guide works out-of-the-box with built-in guided medical triage. To unlock open-ended <strong>Gemini 4 Hydrogen</strong> or <strong>OpenAI</strong> conversations, set <code class="font-mono text-teal-700">GEMINI_API_KEY</code> in Render env vars or paste a session key below:
       </p>
       <div class="space-y-3">
         <div>
@@ -86,7 +89,7 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">CardioInsight AI</h1>
+              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">HeartScore</h1>
               <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">Sage v3.0</span>
             </div>
             <div id="header-health-pill" class="text-[11px] text-slate-500 flex items-center gap-1.5">
@@ -118,7 +121,7 @@
 
         <button onclick="toggleAgentDrawer()" class="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-sm transition">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          CardioCoach AI
+          Heart Guide
           <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
         </button>
       </div>
@@ -162,7 +165,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900">Friendly Heart Health Checkup</h2>
-              <p class="text-xs text-slate-500">Plain-English questions — pause &gt;3 seconds on any question and CardioCoach will help you choose!</p>
+              <p class="text-xs text-slate-500">Plain-English questions — pause &gt;3 seconds on any question and Heart Guide will help you choose!</p>
             </div>
             <span id="quiz-step-text" class="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">Step 1 of 4</span>
           </div>
@@ -326,7 +329,7 @@
             <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="text-xs text-sky-950 leading-relaxed">
                 <strong class="block text-sky-900">Don't have a hospital ECG or treadmill scan printout?</strong>
-                No problem! Tap the button on the right to apply safe everyday estimates, or ask CardioCoach AI to guide you.
+                No problem! Tap the button on the right to apply safe everyday estimates, or ask Heart Guide to guide you.
               </div>
               <div class="flex shrink-0 gap-2">
                 <button type="button" onclick="applyNoScanDefaults()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold shadow-sm">No Scan · Use Safe Estimate</button>
@@ -684,7 +687,7 @@
               <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-teal-100 text-teal-800">How Our AI Works</span>
               <span class="text-[11px] font-semibold text-emerald-700 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> All 8 ML Pipelines Live</span>
             </div>
-            <h2 class="text-lg font-extrabold text-slate-900 mt-1">How CardioInsight Turns Health Readings Into a Prediction</h2>
+            <h2 class="text-lg font-extrabold text-slate-900 mt-1">How HeartScore Turns Health Readings Into a Prediction</h2>
             <p class="text-xs text-slate-500">Click any step below to understand the logic in everyday English — no PhD jargon needed.</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
@@ -721,7 +724,7 @@
           <div>
             <strong class="text-teal-900">Why Step 1 Matters:</strong> In the raw UCI file, 172 patients have Cholesterol logged as <code>0</code> because no lab test was recorded. Naive AI treats &ldquo;0&rdquo; as ultra-low cholesterol; we replace <code>0</code> inside each CV fold and keep a <code>Missing_Cholesterol</code> clue flag!
           </div>
-          <button type="button" onclick="askAgentTopic('Explain in simple everyday words how CardioInsight predicts heart risk step by step')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold hover:bg-teal-50">Ask AI Tutor</button>
+          <button type="button" onclick="askAgentTopic('Explain in simple everyday words how HeartScore predicts heart risk step by step')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold hover:bg-teal-50">Ask AI Tutor</button>
         </div>
 
         <div id="heart-live-xray" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
@@ -1027,19 +1030,19 @@
     </section>
 
     <footer class="pt-6 pb-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-      <div>CardioInsight AI v3.0 · Sage Clinical Edition · Syed Tahir Ahamed R</div>
+      <div>HeartScore v3.0 · Sage Clinical Edition · Syed Tahir Ahamed R</div>
       <div class="font-mono text-[11px]">sklearn 1.8.0 · Hybrid Ensemble (90.22% Test · 0.945 AUC) + Engineered SVM &amp; Statistical A/B Suite</div>
     </footer>
   </main>
 
-  <!-- Floating CardioCoach AI Concierge Trigger -->
+  <!-- Floating Heart Guide Concierge Trigger -->
   <button id="agent-fab-btn" title="Click to open · Drag to move" class="agent-fab fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-grab active:cursor-grabbing" style="touch-action:none;">
     <i data-lucide="grip-vertical" class="w-3.5 h-3.5 opacity-75"></i>
     <i data-lucide="message-circle-heart" class="w-4 h-4"></i>
-    <span>CardioCoach AI</span>
+    <span>Heart Guide</span>
   </button>
 
-  <!-- Proactive Pop-Out 1-on-1 CardioCoach AI Concierge Widget -->
+  <!-- Proactive Pop-Out 1-on-1 Heart Guide Concierge Widget -->
   <aside id="agent-drawer" class="agent-drawer closed fixed bottom-20 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[410px] h-[540px] max-h-[78vh] z-50 soft-panel rounded-2xl border border-teal-200 flex flex-col overflow-hidden shadow-2xl">
     <div id="agent-drag-handle" title="Drag header to move chat window · Double-click to reset dock" class="p-3.5 bg-gradient-to-r from-teal-700 to-sky-700 text-white flex items-center justify-between cursor-grab active:cursor-grabbing select-none" style="touch-action:none;">
       <div class="flex items-center gap-2.5">
@@ -1048,7 +1051,7 @@
           <i data-lucide="bot" class="w-4 h-4 text-white"></i>
         </div>
         <div>
-          <h3 class="text-sm font-bold leading-tight">CardioCoach AI</h3>
+          <h3 class="text-sm font-bold leading-tight">Heart Guide</h3>
           <p class="text-[10px] text-teal-100">Drag to Move · Asks &amp; Helps Fill Vitals</p>
         </div>
       </div>
@@ -1077,7 +1080,7 @@
   <!-- Printable Summary -->
   <div id="print-template" class="hidden">
     <div style="font-family: Inter, sans-serif; color: #0f172a; padding: 36px; max-width: 760px; margin: 0 auto;">
-      <h1 style="margin:0; color:#0f766e;">CardioInsight AI — Heart Checkup Summary</h1>
+      <h1 style="margin:0; color:#0f766e;">HeartScore — Heart Checkup Summary</h1>
       <p id="print-date" style="font-size:12px; color:#64748b;"></p>
       <div style="background:#f0fdfa; border:1px solid #99f6e4; padding:16px; border-radius:10px; margin:16px 0;">
         <div id="print-prob" style="font-size:28px; font-weight:800; color:#0f766e;">--%</div>

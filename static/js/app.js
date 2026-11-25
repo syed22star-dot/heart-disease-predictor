@@ -93,7 +93,7 @@ function resetAgentGreeting() {
   const hasKey = Boolean(sessionStorage.getItem('cardio_agent_apikey')) || document.getElementById('agent-key-badge').textContent.includes('LLM');
   const keyHint = hasKey ? '' : '\n\n💡 _Tip: Click the **🔑 Key** icon above to plug in your `GEMINI_API_KEY` for full open-ended Medical LLM intelligence._';
   appendCoachMessage(
-    'Hi! 👋 I’m **CardioCoach AI**, your interactive site agent.\n\nJust describe your age, blood pressure, sugar, or symptoms in plain English — I can **automatically fill out the website, run the ML models, and show your results & What-If targets live on screen!**' + keyHint,
+    'Hi! 👋 I’m **Heart Guide**, your interactive site agent.\n\nJust describe your age, blood pressure, sugar, or symptoms in plain English — I can **automatically fill out the website, run the ML models, and show your results & What-If targets live on screen!**' + keyHint,
     [],
     [
       "I'm 56 male, BP 145, chest tightness on stairs, no ECG test — check my risk",
@@ -608,7 +608,7 @@ function selectHeartStoryStep(step) {
   });
   const det = document.getElementById('heart-story-detail');
   if (det) {
-    det.innerHTML = `<div>${HEART_STORY_TEXT[step] || ''}</div><button type="button" onclick="askAgentTopic('Explain in simple everyday words how CardioInsight predicts heart risk step by step')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold hover:bg-teal-50">Ask AI Tutor</button>`;
+    det.innerHTML = `<div>${HEART_STORY_TEXT[step] || ''}</div><button type="button" onclick="askAgentTopic('Explain in simple everyday words how HeartScore predicts heart risk step by step')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold hover:bg-teal-50">Ask AI Tutor</button>`;
   }
 }
 
@@ -861,7 +861,7 @@ function renderResearchLab() {
 /* ---------------- Batch & Explorer ---------------- */
 function downloadSampleBatchCsv() {
   const csv = 'Age,Sex,ChestPainType,RestingBP,Cholesterol,FastingBS,RestingECG,MaxHR,ExerciseAngina,Oldpeak,ST_Slope\n40,M,ATA,140,289,0,Normal,172,N,0,Up\n61,M,ASY,150,0,1,ST,110,Y,2.5,Flat';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'cardioinsight_sample.csv'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'heartscore_sample.csv'; a.click();
 }
 async function runCohortSampleBatch() { if (!datasetSamples.length) await loadSamples(); await submitBatchPayload({ rows: datasetSamples.slice(0, 30) }); }
 function handleBatchFileUpload(file) { if (!file) return; const fd = new FormData(); fd.append('file', file); fetch(`${BACKEND_URL}/api/batch`, { method: 'POST', body: fd }).then(r => r.json()).then(renderBatchResults); }
@@ -883,7 +883,7 @@ function renderBatchResults(data) {
   }).join('');
 }
 
-function downloadBatchResultsCsv() { if (!batchCsvExport) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([batchCsvExport], { type: 'text/csv' })); a.download = 'cardioinsight_batch_screened.csv'; a.click(); }
+function downloadBatchResultsCsv() { if (!batchCsvExport) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([batchCsvExport], { type: 'text/csv' })); a.download = 'heartscore_batch_screened.csv'; a.click(); }
 async function loadStats() { const res = await fetch(`${BACKEND_URL}/api/stats`); datasetStats = await res.json(); document.getElementById('stat-total').textContent = datasetStats.summary.total_patients; document.getElementById('stat-rate').textContent = `${datasetStats.summary.heart_disease_rate}%`; document.getElementById('stat-age').textContent = `${datasetStats.summary.avg_age}y`; document.getElementById('stat-chol').textContent = `${datasetStats.summary.avg_cholesterol_clean}`; }
 async function loadSamples() { const res = await fetch(`${BACKEND_URL}/api/sample?limit=918`); datasetSamples = await res.json(); filteredSamples = [...datasetSamples]; renderTable(); }
 function filterTable() { const q = document.getElementById('db-search').value.toLowerCase().trim(); filteredSamples = !q ? [...datasetSamples] : datasetSamples.filter(r => `${r.RecordID} ${r.Name} ${r.Age} ${r.Sex} ${r.ChestPainType} ${r.ST_Slope}`.toLowerCase().includes(q)); currentPage = 1; renderTable(); }

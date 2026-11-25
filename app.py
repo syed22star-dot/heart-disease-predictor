@@ -1,7 +1,7 @@
 """
 app.py
 ------
-Clean modular Flask entry point for CardioInsight AI v3.0.
+Clean modular Flask entry point for HeartScore v3.0.
 Delegates ML inference, A/B experimentation, and LLM orchestration cleanly to `core/`.
 """
 
@@ -46,7 +46,7 @@ def health():
     env_openai = bool(os.environ.get("OPENAI_API_KEY", "").strip())
     return jsonify({
         "status": "healthy" if ml_service.is_ready else "degraded",
-        "service": "CardioInsight AI",
+        "service": "HeartScore",
         "version": "3.0.0",
         "sklearn_version": sklearn.__version__,
         "models_loaded": {k: (k in ml_service.pipelines) for k in ml_service.MODEL_FILES},

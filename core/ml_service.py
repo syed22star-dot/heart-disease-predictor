@@ -3,7 +3,7 @@ core/ml_service.py
 ------------------
 Model loading, multi-model inference (Baseline SVM, Baseline LR, Engineered SVM, Hybrid Ensemble),
 Counterfactual What-If simulation, Live A/B Variant Comparator, Decision Threshold simulation,
-and Batch Cohort Screening for CardioInsight AI v3.0.
+and Batch Cohort Screening for HeartScore v3.0.
 """
 
 import io
@@ -25,7 +25,7 @@ from core.features import (
 
 
 class HeartMLService:
-    """Encapsulates all CardioInsight AI ML assets, statistics, and inference workflows."""
+    """Encapsulates all HeartScore ML assets, statistics, and inference workflows."""
 
     MODEL_FILES = {
         "svm": ("svm_heart.pkl", "SVM (Baseline 11 Feats)"),
@@ -803,7 +803,7 @@ class HeartMLService:
             doctor_questions.append("Based on my current labs and lifestyle, how often should I repeat routine heart checkups?")
 
         clinic_summary_text = (
-            f"CardioInsight Screening Note (Educational ML Summary - Not a Diagnosis)\n"
+            f"HeartScore Screening Note (Educational ML Summary - Not a Diagnosis)\n"
             f"Profile: {age}y {'Male' if resolved.get('Sex') == 'M' else 'Female'} | Modeled Risk: {base_prob}% ({pred['risk_level']})\n"
             f"Cohort Heart-Strain Age: {pred['heart_age']['estimated_heart_age']} yrs (Peer Avg {pred['heart_age']['peer_avg_risk']}%)\n"
             f"Key Inputs: BP {int(round(bp))} mmHg{' (avg imputed)' if 'RestingBP' in imputed_fields else ''}, "

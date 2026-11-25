@@ -1,4 +1,4 @@
-"""Tests for CardioInsight AI v3.0 ML feature engineering, API routes, and autonomous agent."""
+"""Tests for HeartScore v3.0 ML feature engineering, API routes, and autonomous agent."""
 
 import sys
 import os

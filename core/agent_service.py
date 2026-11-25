@@ -2,7 +2,7 @@
 core/agent_service.py
 ---------------------
 Autonomous 2-pass Tool-Calling Medical Educator & Website Automation Agent
-for CardioInsight AI v3.0 (Gemini 4 Hydrogen -> Gemini 3.5 Flash Lite resilient chain + OpenAI).
+for HeartScore v3.0 (Gemini 4 Hydrogen -> Gemini 3.5 Flash Lite resilient chain + OpenAI).
 """
 
 import json
@@ -264,7 +264,7 @@ class HeartAgentService:
 
         history_txt = "\n".join(f"{'User' if m.get('role') == 'user' else 'Assistant'}: {m.get('content', '')}" for m in history[-8:])
         planner_system = (
-            "You are CardioCoach AI, a warm, empathetic, autonomous Medical Educator & Website Automation Agent inside CardioInsight AI v3.0.\n"
+            "You are Heart Guide, a warm, empathetic, autonomous Medical Educator & Website Automation Agent inside HeartScore v3.0.\n"
             "Explain medical ideas simply for everyday users AND translate statistical A/B & biomarker telemetry accurately for data scientists.\n"
             "Whenever the user shares vitals/symptoms or asks to test/navigate/compare models, emit `tool_calls` to automate the live UI!\n"
             "Available tools:\n"
@@ -308,7 +308,7 @@ class HeartAgentService:
         ui_commands, tool_outputs, _ = self.execute_tools(tool_calls, patient_data, active_model)
 
         synth_system = (
-            "You are CardioCoach AI. Real backend ML pipelines just executed on screen with the exact numbers below.\n"
+            "You are Heart Guide. Real backend ML pipelines just executed on screen with the exact numbers below.\n"
             "Summarize the patient's real score, engineered biomarkers (like HR Reserve or RPP if relevant), key risk drivers, and top What-If lever clearly and warmly using ONLY those computed numbers (educational screening only, not medical diagnosis).\n"
             "Respond ONLY with valid JSON: {\"reply\": \"...\", \"follow_up_chips\": [\"...\"]}"
         )

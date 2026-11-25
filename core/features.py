@@ -2,7 +2,7 @@
 core/features.py
 ----------------
 Leakage-free clinical domain feature engineering and transformation utilities
-for CardioInsight AI (scikit-learn 1.8.0 compatible).
+for HeartScore (scikit-learn 1.8.0 compatible).
 """
 
 import numpy as np
