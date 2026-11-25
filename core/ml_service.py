@@ -342,6 +342,7 @@ class HeartMLService:
         auc_str = f"{round(float(bench_chosen['test_roc_auc']), 3)} AUC" if bench_chosen.get("test_roc_auc") else ""
         active_label = f"{self.MODEL_FILES[chosen][1]} · {cv_str}" + (f" · {auc_str}" if auc_str else "")
         cohort_insight = self.compute_heart_age_and_cohort(clean_dict, primary_prob)
+        verdict_pie, care_suitability, input_reliability = self.compute_heart_verdict_bundle(clean_dict, imputed_fields, primary_prob)
 
         return {
             "active_model": chosen,
@@ -352,6 +353,9 @@ class HeartMLService:
             "risk_color": risk_color,
             "risk_description": risk_desc,
             "heart_age": cohort_insight,
+            "care_verdict_pie": verdict_pie,
+            "care_suitability": care_suitability,
+            "input_reliability": input_reliability,
             "feature_impacts": active_impacts,
             "lr_impacts": lr_impacts,
             "svm_impacts": svm_impacts,
@@ -625,6 +629,71 @@ class HeartMLService:
             "summary": summary,
         }
 
+    def compute_heart_verdict_bundle(self, clean_dict: dict, imputed_fields: list, primary_prob: float) -> tuple[dict, dict, dict]:
+        """Return 4-tier Care Verdict Pie, Self-Care vs Doctor Clearance badge, and Data Purity score."""
+        p_pct = round(float(primary_prob) * 100.0, 1)
+        ex_ang = str(clean_dict.get("ExerciseAngina", "N"))
+        bp = float(clean_dict.get("RestingBP", 125)) if not (isinstance(clean_dict.get("RestingBP"), float) and np.isnan(clean_dict.get("RestingBP"))) else 130.0
+        oldpeak = float(clean_dict.get("Oldpeak", 0.0))
+
+        centers = [
+            ("low_keep", "Keep Healthy Routine", "#059669", 14.0),
+            ("tune_habits", "Lifestyle Tune-Up", "#0284c7", 36.0),
+            ("checkup", "Schedule Checkup", "#d97706", 60.0),
+            ("doctor_now", "Prompt Doctor Review", "#e11d48", 85.0),
+        ]
+        raw_w = [(k, lbl, col, 100.0 / (1.0 + ((p_pct - ctr) / 18.0) ** 2)) for k, lbl, col, ctr in centers]
+        tot = sum(x[3] for x in raw_w) or 1.0
+        slices = []
+        acc = 0
+        for idx, (k, lbl, col, w) in enumerate(raw_w):
+            pct = round((w / tot) * 100) if idx < len(raw_w) - 1 else max(0, 100 - acc)
+            acc += pct
+            slices.append({"key": k, "label": lbl, "pct": int(pct), "color": col})
+        win = max(slices, key=lambda s: s["pct"])
+        headlines = {
+            "low_keep": ("Healthy Range — Keep Going!", "Modeled strain is low; regular walking & routine preventive checks fit well."),
+            "tune_habits": ("Good Time for Lifestyle Tune-Up", "Modifiable pressure, fitness, or sugar tweaks can noticeably lower modeled strain."),
+            "checkup": ("Book a Routine Clinic Checkup", "Moderate strain signals detected — worth reviewing blood pressure & fasting labs with a doctor."),
+            "doctor_now": ("Prompt Doctor Consultation Advised", "Strong risk cues aligned in the model; share this report with a qualified physician soon."),
+        }
+        hl, rsn = headlines[win["key"]]
+        verdict_pie = {"winning_key": win["key"], "winning_label": win["winning_label"] if "winning_label" in win else win["label"], "headline": hl, "reason": rsn, "slices": slices}
+
+        if ex_ang == "Y" or p_pct >= 65.0 or oldpeak >= 2.0:
+            care_suitability = {
+                "tier": "doctor_first",
+                "short_badge": "Medical Clearance First",
+                "emoji": "🩺",
+                "reason": "Exertion chest discomfort or high modeled strain is present — get clinician clearance before vigorous exercise.",
+            }
+        elif p_pct >= 35.0 or bp >= 136 or len(imputed_fields) >= 1:
+            care_suitability = {
+                "tier": "guided_care",
+                "short_badge": "Gentle Habits + Checkup",
+                "emoji": "⚠️",
+                "reason": "Safe for light daily walks; schedule standard cuff/lipid checks to confirm exact baselines.",
+            }
+        else:
+            care_suitability = {
+                "tier": "self_care",
+                "short_badge": "Safe Home Fitness & Prevention",
+                "emoji": "🏃",
+                "reason": "No high-strain exertion red flags detected — ideal for brisk daily walking and heart-healthy meals.",
+            }
+
+        total_fields = 11
+        direct_cnt = total_fields - len(imputed_fields)
+        purity_pct = round((direct_cnt / total_fields) * 100.0, 1)
+        input_reliability = {
+            "direct_count": direct_cnt,
+            "total_fields": total_fields,
+            "imputed_count": len(imputed_fields),
+            "cleanliness_pct": purity_pct,
+            "summary": f"{direct_cnt}/{total_fields} direct clinical readings · {len(imputed_fields)} cohort-imputed" if imputed_fields else f"{total_fields}/{total_fields} direct clinical readings (100% direct)",
+        }
+        return verdict_pie, care_suitability, input_reliability
+
     def build_action_plan(self, data: dict, target_risk_pct: float = 25.0, selected_model=None) -> dict:
         pred = self.run_prediction(data, selected_model=selected_model)
         chosen = pred["active_model"]
@@ -820,6 +889,9 @@ class HeartMLService:
             "total_drop_pct": round(running_prob - base_prob, 1),
             "reached_target": bool(running_prob <= target_risk_pct),
             "heart_age": pred["heart_age"],
+            "care_verdict_pie": pred["care_verdict_pie"],
+            "care_suitability": pred["care_suitability"],
+            "input_reliability": pred["input_reliability"],
             "steps": steps,
             "combined_patch": combined_patch,
             "walking_zone": {

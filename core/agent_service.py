@@ -48,6 +48,9 @@ class HeartAgentService:
                     "active_model": pred["active_model_label"],
                     "probability": pred["probability"],
                     "risk_level": pred["risk_level"],
+                    "care_verdict_pie": pred["care_verdict_pie"],
+                    "care_suitability": pred["care_suitability"],
+                    "input_reliability": pred["input_reliability"],
                     "ab_live": pred["ab_live"],
                     "top_drivers": pred["feature_impacts"][:5],
                     "engineered_biomarkers": pred["engineered_biomarkers"][:4],
@@ -111,6 +114,9 @@ class HeartAgentService:
                     "baseline_prob": plan_out["baseline_prob"],
                     "projected_final_prob": plan_out["projected_final_prob"],
                     "heart_age": plan_out["heart_age"],
+                    "care_verdict_pie": plan_out["care_verdict_pie"],
+                    "care_suitability": plan_out["care_suitability"],
+                    "input_reliability": plan_out["input_reliability"],
                     "steps": plan_out["steps"][:4],
                     "walking_zone": plan_out["walking_zone"],
                     "doctor_questions": plan_out["doctor_questions"][:3],
@@ -181,6 +187,7 @@ class HeartAgentService:
                 f"- **Safe Brisk-Walk HR Zone:** `{wz.get('low_bpm')}–{wz.get('high_bpm')} bpm`{top_step}",
                 ui_cmds,
                 ["Simulate 30-min daily walk", "Copy questions for my doctor", "What if my BP improves to 118?"],
+                ap.get("care_verdict_pie"),
             )
 
         if any(k in q for k in ["a/b test", "ab test", "mcnemar", "bootstrap", "scaling ablation", "compare champion"]):
@@ -190,6 +197,7 @@ class HeartAgentService:
                 f"I opened the **A/B Testing & Research Lab** and compared **Control ({ab.get('control', {}).get('probability')}% )** vs **Hybrid Ensemble ({ab.get('variant', {}).get('probability')}% )**: delta `{ab.get('delta_pct')}%`, held-out McNemar `p = {ab.get('cohort_mcnemar_p')}`.",
                 ui_cmds,
                 ["Simulate 0.35 clinical threshold", "Run 30-patient batch demo", "Back to Heart Checkup"],
+                None,
             )
 
         if any(k in q for k in ["research lab", "roc", "threshold", "model comparison", "data scientist"]):
@@ -202,6 +210,7 @@ class HeartAgentService:
                 f"- **Accuracy:** `{th_d.get('accuracy')}%` | **Sensitivity:** `{th_d.get('sensitivity_recall')}%` | **Specificity:** `{th_d.get('specificity')}%` | **Net Benefit:** `{th_d.get('net_benefit')}`",
                 ui_cmds,
                 ["Compare Control SVM vs Hybrid Ensemble A/B", "Run 30-patient batch demo"],
+                None,
             )
 
         if any(k in q for k in ["batch", "screen 30", "demo batch"]):
@@ -210,6 +219,7 @@ class HeartAgentService:
                 "I switched to **Batch CSV** and launched the 30-patient multi-model cohort screening automatically on screen!",
                 ui_cmds,
                 ["Back to Heart Checkup", "Open ML Research Lab"],
+                None,
             )
 
         if extracted or any(k in q for k in ["run", "check my heart", "calculate", "show result", "predict", "lower it", "what if"]):
@@ -225,10 +235,12 @@ class HeartAgentService:
             ab = pred.get("ab_live", {})
             return (
                 f"Done! I updated the form live and evaluated all models:\n"
-                f"- **Result:** **{pred.get('probability')}% ({pred.get('risk_level')} Risk)**\n"
+                f"- **Result:** **{pred.get('probability')}% ({pred.get('risk_level')} Risk)** · **{(pred.get('care_verdict_pie') or {}).get('headline', '')}**\n"
+                f"- **Care Mode:** {(pred.get('care_suitability') or {}).get('emoji', '')} **{(pred.get('care_suitability') or {}).get('short_badge', '')}**\n"
                 f"- **A/B Live Spread:** Control SVM `{ab.get('control', {}).get('probability')}%` vs Variant `{ab.get('variant', {}).get('probability')}%`{top_wi}",
                 ui_cmds,
                 ["What if my BP improves to 118?", "Compare Control SVM vs Hybrid Ensemble A/B", "Open ML Research Lab"],
+                pred.get("care_verdict_pie"),
             )
 
         return (
@@ -239,6 +251,7 @@ class HeartAgentService:
                 "Compare Control SVM vs Hybrid Ensemble A/B",
                 "Open ML Research Lab at 0.35 threshold",
             ],
+            None,
         )
 
     def handle_chat(self, data: dict, request_headers) -> dict:
@@ -252,7 +265,7 @@ class HeartAgentService:
         provider, api_key = resolve_llm_credentials(data, request_headers)
 
         if not api_key:
-            reply_text, ui_commands, quick_replies = self.natural_slot_autopilot(message, patient_data, active_model)
+            reply_text, ui_commands, quick_replies, pie_chart = self.natural_slot_autopilot(message, patient_data, active_model)
             return {
                 "reply": reply_text,
                 "mode": "autopilot-fallback",
@@ -260,6 +273,7 @@ class HeartAgentService:
                 "model": "Slot Autopilot",
                 "ui_commands": ui_commands,
                 "quick_replies": quick_replies,
+                "pie_chart": pie_chart,
             }
 
         history_txt = "\n".join(f"{'User' if m.get('role') == 'user' else 'Assistant'}: {m.get('content', '')}" for m in history[-8:])
@@ -283,7 +297,7 @@ class HeartAgentService:
             raw_plan, model_used, telemetry = call_llm_raw(provider, api_key, planner_system, planner_input)
             plan = parse_json_envelope(raw_plan)
         except Exception as exc:
-            reply_text, ui_commands, quick_replies = self.natural_slot_autopilot(message, patient_data, active_model)
+            reply_text, ui_commands, quick_replies, pie_chart = self.natural_slot_autopilot(message, patient_data, active_model)
             return {
                 "reply": f"{reply_text}\n\n_(LLM notice `{exc}` — completed automatically with local ML engine.)_",
                 "mode": "autopilot-fallback",
@@ -291,6 +305,7 @@ class HeartAgentService:
                 "model": "Local Fallback",
                 "ui_commands": ui_commands,
                 "quick_replies": quick_replies,
+                "pie_chart": pie_chart,
             }
 
         tool_calls = plan.get("tool_calls") or []
@@ -339,5 +354,6 @@ class HeartAgentService:
             "telemetry": telemetry,
             "ui_commands": ui_commands,
             "quick_replies": chips,
+            "pie_chart": (tool_outputs.get("action_plan") or {}).get("care_verdict_pie") or (tool_outputs.get("prediction") or {}).get("care_verdict_pie"),
             "tool_outputs": tool_outputs,
         }

@@ -85,10 +85,15 @@ def test_heart_age_and_action_plan_endpoint():
     }
     rp = client.post("/api/predict", json=patient)
     assert rp.status_code == 200
-    ha = rp.get_json().get("heart_age", {})
+    pr_json = rp.get_json()
+    ha = pr_json.get("heart_age", {})
     assert ha.get("calendar_age") == 58
     assert isinstance(ha.get("estimated_heart_age"), int)
     assert ha.get("peer_count", 0) > 0
+    assert len(pr_json["care_verdict_pie"]["slices"]) == 4
+    assert sum(s["pct"] for s in pr_json["care_verdict_pie"]["slices"]) == 100
+    assert pr_json["care_suitability"]["tier"] == "doctor_first"
+    assert pr_json["input_reliability"]["cleanliness_pct"] == 100.0
 
     rap = client.post("/api/action-plan", json={**patient, "target_risk_pct": 25.0})
     assert rap.status_code == 200

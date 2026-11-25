@@ -430,6 +430,45 @@ function renderPrediction(res, payload) {
     document.getElementById('heart-age-summary').textContent = ha.summary || '';
   }
 
+  const cs = res.care_suitability || {};
+  const ir = res.input_reliability || {};
+  const csCard = document.getElementById('heartCareSuitabilityCard');
+  if (csCard && cs.short_badge) {
+    csCard.classList.remove('hidden');
+    const cMap = {
+      self_care: { card: 'mt-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 text-left space-y-1.5', badge: 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 border border-emerald-300 text-emerald-900' },
+      guided_care: { card: 'mt-3 p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-left space-y-1.5', badge: 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 border border-amber-300 text-amber-900' },
+      doctor_first: { card: 'mt-3 p-3.5 rounded-xl border border-rose-300 bg-rose-50/80 text-left space-y-1.5', badge: 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 border border-rose-300 text-rose-900' },
+    };
+    const st = cMap[cs.tier] || cMap.guided_care;
+    csCard.className = st.card;
+    const cb = document.getElementById('heartCareBadge');
+    cb.className = st.badge;
+    cb.textContent = `${cs.emoji || ''} ${cs.short_badge}`;
+    document.getElementById('heartCareReason').textContent = cs.reason || '';
+    document.getElementById('heartPurityNote').textContent = ir.summary ? `🛡️ Input Purity ${ir.cleanliness_pct}% · ${ir.summary}` : '';
+  }
+
+  const pie = res.care_verdict_pie || {};
+  const pieCard = document.getElementById('heartVerdictPieCard');
+  if (pieCard && Array.isArray(pie.slices) && pie.slices.length) {
+    pieCard.classList.remove('hidden');
+    document.getElementById('heartPieWinBadge').textContent = pie.winning_label || '';
+    document.getElementById('heartPieReason').textContent = pie.reason || '';
+    document.getElementById('heartPieLegend').innerHTML = pie.slices.map(s =>
+      `<div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-semibold text-slate-700 truncate"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color}"></span>${escapeHtml(s.label)}</span><span class="font-mono font-bold text-slate-900">${s.pct}%</span></div>`
+    ).join('');
+    if (charts.verdictPie) charts.verdictPie.destroy();
+    charts.verdictPie = new Chart(document.getElementById('heartVerdictPieChart'), {
+      type: 'doughnut',
+      data: {
+        labels: pie.slices.map(s => s.label),
+        datasets: [{ data: pie.slices.map(s => s.pct), backgroundColor: pie.slices.map(s => s.color), borderWidth: 1, borderColor: '#ffffff' }],
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '56%', plugins: { legend: { display: false } } },
+    });
+  }
+
   const cmp = res.comparison;
   const abLive = res.ab_live || {};
   document.getElementById('active-engine-badge').textContent = res.active_model_label || 'Hybrid Ensemble';
@@ -917,11 +956,27 @@ function askAgentTopic(prompt) {
   submitAgentChat(new Event('submit'));
 }
 
-function appendCoachMessage(markdownText, actions = [], quickReplies = [], meta = '') {
+function buildHeartInlinePieSvg(pieData) {
+  if (!pieData || !Array.isArray(pieData.slices) || !pieData.slices.length) return '';
+  let acc = 0;
+  const r = 15.91549430918954;
+  const circles = pieData.slices.map(s => {
+    const dash = `${s.pct} ${100 - s.pct}`;
+    const offset = 25 - acc;
+    acc += s.pct;
+    return `<circle cx="21" cy="21" r="${r}" fill="transparent" stroke="${s.color}" stroke-width="6.5" stroke-dasharray="${dash}" stroke-dashoffset="${offset}"></circle>`;
+  }).join('');
+  const legend = pieData.slices.map(s =>
+    `<div class="flex items-center justify-between gap-2 text-[10px]"><span class="flex items-center gap-1.5 font-semibold text-slate-700"><span class="w-2 h-2 rounded-full inline-block" style="background:${s.color}"></span>${escapeHtml(s.label)}</span><span class="font-mono font-bold text-slate-900">${s.pct}%</span></div>`
+  ).join('');
+  return `<div class="mt-2 p-2.5 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2"><div class="flex items-center justify-between text-[10px] font-extrabold text-teal-900"><span>📊 Care Verdict Pie</span><span>${escapeHtml(pieData.winning_label || '')}</span></div><div class="flex items-center gap-3"><svg viewBox="0 0 42 42" class="w-16 h-16 shrink-0"><circle cx="21" cy="21" r="${r}" fill="#fff"></circle>${circles}</svg><div class="flex-1 space-y-0.5">${legend}</div></div></div>`;
+}
+
+function appendCoachMessage(markdownText, actions = [], quickReplies = [], meta = '', pieChart = null) {
   const box = document.getElementById('agent-messages');
   const wrap = document.createElement('div');
   wrap.className = 'mr-4 p-3 rounded-2xl bg-white border border-slate-200 text-slate-800 shadow-sm space-y-2 agent-msg-prose';
-  wrap.innerHTML = renderSimpleMarkdown(markdownText);
+  wrap.innerHTML = renderSimpleMarkdown(markdownText) + (pieChart ? buildHeartInlinePieSvg(pieChart) : '');
 
   if (actions?.length) {
     const actRow = document.createElement('div');
@@ -995,7 +1050,7 @@ async function submitAgentChat(e) {
 
     agentHistory.push({ role: 'user', content: msg });
     agentHistory.push({ role: 'assistant', content: data.reply || data.error });
-    appendCoachMessage(data.reply || data.error, data.actions || [], data.quick_replies || [], data.model || '');
+    appendCoachMessage(data.reply || data.error, data.actions || [], data.quick_replies || [], data.model || '', data.pie_chart || null);
   } catch (err) {
     thinking.remove();
     appendCoachMessage(`Connection issue: ${escapeHtml(err.message)}`);

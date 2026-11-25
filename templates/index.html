@@ -616,6 +616,29 @@
             <p id="heart-age-summary" class="text-[11px] text-slate-600 leading-snug">See how your modeled strain compares with real cohort adults of your same age.</p>
           </div>
 
+          <!-- Separate Self-Care vs Doctor Clearance Card + Data Purity -->
+          <div id="heartCareSuitabilityCard" class="hidden mt-3 p-3.5 rounded-xl border text-left space-y-1.5 bg-white">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-slate-500">Next-Step Setting</span>
+              <span id="heartCareBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border">--</span>
+            </div>
+            <p id="heartCareReason" class="text-[11px] text-slate-600 leading-snug"></p>
+            <div id="heartPurityNote" class="text-[10px] font-mono text-teal-800 font-semibold"></div>
+          </div>
+
+          <!-- 4-Tier Action Verdict Doughnut Pie Chart -->
+          <div id="heartVerdictPieCard" class="hidden mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-extrabold text-slate-900">Action Verdict Breakdown</span>
+              <span id="heartPieWinBadge" class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 text-[10px] font-extrabold">--</span>
+            </div>
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-5 h-32"><canvas id="heartVerdictPieChart"></canvas></div>
+              <div id="heartPieLegend" class="col-span-7 space-y-1 text-[11px]"></div>
+            </div>
+            <p id="heartPieReason" class="text-[11px] text-slate-600 leading-snug"></p>
+          </div>
+
           <div id="prediction-warnings" class="hidden mt-3 text-left space-y-1.5"></div>
 
           <div class="grid grid-cols-2 gap-2.5 mt-4 pt-4 border-t border-slate-200 text-left">
