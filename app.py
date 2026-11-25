@@ -157,6 +157,15 @@ def batch_predict():
         return jsonify({"error": f"Batch screening failed: {exc}"}), 400
 
 
+@app.route("/api/action-plan", methods=["POST"])
+def action_plan():
+    if not ml_service.is_ready:
+        return jsonify({"error": "ML models not loaded."}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    target_pct = float(data.get("target_risk_pct", 25.0))
+    return jsonify(ml_service.build_action_plan(data, target_risk_pct=target_pct, selected_model=data.get("model")))
+
+
 @app.route("/api/sample", methods=["GET"])
 def get_sample():
     return jsonify(ml_service.get_samples(limit=request.args.get("limit", 918)))

@@ -140,6 +140,9 @@ async function executeUiCommands(commands) {
     } else if (cmd.type === 'run_ab_arena') {
       await runAbArena();
       await sleep(150);
+    } else if (cmd.type === 'show_action_plan' && cmd.plan) {
+      renderActionPlan(cmd.plan);
+      await sleep(120);
     }
   }
   if (ctxPill.textContent.includes('operating website')) ctxPill.textContent = prevText;
@@ -393,6 +396,7 @@ async function triggerPrediction() {
     lastPrediction = result;
     renderPrediction(result, payload);
     runWhatIf(payload);
+    triggerActionPlan(payload);
   } catch (err) {
     console.error(err);
   }
@@ -414,6 +418,17 @@ function renderPrediction(res, payload) {
   const heart = document.getElementById('beating-heart');
   heart.style.color = cfg.stroke; heart.style.animation = `pulse-ring ${cfg.speed} infinite ease-in-out`;
   document.getElementById('risk-description').textContent = res.risk_description;
+
+  const ha = res.heart_age || {};
+  const haValEl = document.getElementById('heart-age-val');
+  if (haValEl && ha.estimated_heart_age !== undefined) {
+    haValEl.textContent = `${ha.estimated_heart_age} yrs`;
+    const gap = Number(ha.age_gap_years || 0);
+    haValEl.className = `text-2xl font-extrabold ${gap <= -2 ? 'text-emerald-700' : (gap >= 3 ? 'text-rose-700' : 'text-slate-900')}`;
+    document.getElementById('calendar-age-vs').textContent = `vs Calendar Age ${ha.calendar_age} (${gap > 0 ? '+' : ''}${gap} yrs)`;
+    document.getElementById('peer-rank-badge').textContent = `Lower than ${ha.lower_than_peers_pct}% of peers`;
+    document.getElementById('heart-age-summary').textContent = ha.summary || '';
+  }
 
   const cmp = res.comparison;
   const abLive = res.ab_live || {};
@@ -475,6 +490,91 @@ async function runWhatIf(payload) {
 }
 
 function applyPatchFromUri(encoded) { applyPatchObject(JSON.parse(decodeURIComponent(encoded)), true); switchMode('clinical'); showToast('Simulated healthy target in Clinical Sliders!'); }
+
+let lastActionPlan = null;
+
+async function triggerActionPlan(payloadOverride = null) {
+  const payload = payloadOverride || getFormData();
+  const targetEl = document.getElementById('plan-target-select');
+  const targetRiskPct = targetEl ? Number(targetEl.value || 25) : 25;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/action-plan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, target_risk_pct: targetRiskPct }),
+    });
+    const ap = await res.json();
+    if (!res.ok) return;
+    renderActionPlan(ap);
+  } catch (err) { console.error(err); }
+}
+
+function renderActionPlan(ap) {
+  if (!ap) return;
+  lastActionPlan = ap;
+  const stepsEl = document.getElementById('pathfinder-steps');
+  const simAllBtn = document.getElementById('simulate-plan-btn');
+  if (stepsEl) {
+    if (!ap.steps?.length) {
+      stepsEl.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">Great news — your modeled score (<strong>${ap.baseline_prob}%</strong>) is already in a favorable range!</div>`;
+      if (simAllBtn) simAllBtn.classList.add('hidden');
+    } else {
+      if (simAllBtn) simAllBtn.classList.remove('hidden');
+      const foot = ap.reached_target
+        ? `<div class="text-[11px] font-bold text-emerald-700 pt-1">Projected path reaches ${ap.projected_final_prob}% (meets &le;${ap.target_risk_pct}% goal)</div>`
+        : `<div class="text-[11px] font-semibold text-amber-700 pt-1">Modifiable changes reach ${ap.projected_final_prob}% (${ap.total_drop_pct}% change from ${ap.baseline_prob}%)</div>`;
+      stepsEl.innerHTML = ap.steps.map(st => {
+        const pj = encodeURIComponent(JSON.stringify(st.patch || {}));
+        const tagCls = st.category === 'clinical_followup' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        const tagTxt = st.category === 'clinical_followup' ? 'Doctor Goal' : 'Daily Action';
+        return `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1"><div class="flex items-start justify-between gap-2"><span class="text-xs font-bold text-slate-900">${st.step}. ${escapeHtml(st.title)}</span><button type="button" onclick="applyPatchFromUri('${pj}')" class="shrink-0 px-2 py-0.5 rounded bg-white border border-teal-300 text-teal-800 text-[10px] font-bold hover:bg-teal-50">Try</button></div><div class="flex items-center justify-between text-[11px] font-mono"><span class="px-1.5 py-0.5 rounded border text-[9px] font-sans font-bold ${tagCls}">${tagTxt}</span><span>${st.before_pct}% &rarr; <strong class="text-teal-800">${st.after_pct}%</strong> (${st.step_delta_pct > 0 ? '+' : ''}${st.step_delta_pct}%)</span></div></div>`;
+      }).join('') + foot;
+    }
+  }
+
+  const wz = ap.walking_zone || {};
+  const bpmEl = document.getElementById('walking-bpm-badge');
+  const noteEl = document.getElementById('walking-zone-note');
+  if (bpmEl) bpmEl.textContent = `${wz.low_bpm ?? '--'}–${wz.high_bpm ?? '--'} bpm`;
+  if (noteEl) noteEl.textContent = wz.note || '';
+
+  const lifeEl = document.getElementById('life-scenarios-box');
+  if (lifeEl && Array.isArray(ap.life_scenarios)) {
+    lifeEl.innerHTML = ap.life_scenarios.map(sc => {
+      const pj = encodeURIComponent(JSON.stringify(sc.patch || {}));
+      const pos = sc.delta_pct <= 0;
+      return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"><div><div class="text-[11px] font-bold text-slate-800">${escapeHtml(sc.label)}</div><div class="text-[10px] font-mono text-slate-500">${sc.before_pct}% &rarr; <strong class="${pos ? 'text-emerald-700' : 'text-rose-700'}">${sc.after_pct}%</strong> · Heart Age ${sc.projected_heart_age}y</div></div><button type="button" onclick="applyPatchFromUri('${pj}')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:border-teal-400 text-[10px] font-bold text-slate-700">Play</button></div>`;
+    }).join('');
+  }
+
+  const weekEl = document.getElementById('weekly-plan-box');
+  if (weekEl && Array.isArray(ap.weekly_plan)) {
+    weekEl.innerHTML = ap.weekly_plan.map(w => `<div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><div class="flex items-center justify-between text-[10px] font-bold text-teal-800 uppercase"><span>${escapeHtml(w.days)}</span><span>${escapeHtml(w.focus)}</span></div><div class="text-[11px] text-slate-700 mt-0.5">${escapeHtml(w.habit)}</div></div>`).join('');
+  }
+
+  const qList = document.getElementById('doctor-questions-list');
+  if (qList && Array.isArray(ap.doctor_questions)) {
+    qList.innerHTML = ap.doctor_questions.map(q => `<li>${escapeHtml(q)}</li>`).join('');
+  }
+}
+
+function simulateCombinedActionPlan() {
+  if (!lastActionPlan?.combined_patch) return;
+  applyPatchObject(lastActionPlan.combined_patch, true);
+  switchMode('clinical');
+  showToast('Simulated full action plan in Clinical Sliders!');
+}
+
+async function copyClinicQuestions() {
+  const txt = lastActionPlan?.clinic_summary_text;
+  if (!txt) { showToast('Run your checkup first to build your clinic note.'); return; }
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('Copied personalized doctor-visit note!');
+  } catch {
+    showToast('Summary ready — use Print Summary if clipboard is blocked.');
+  }
+}
 
 /* ---------------- ML Research & A/B Lab ---------------- */
 const HEART_STORY_TEXT = {

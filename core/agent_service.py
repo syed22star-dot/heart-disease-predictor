@@ -95,6 +95,27 @@ class HeartAgentService:
                 ui_commands.append({"type": "run_batch_demo"})
                 tool_outputs["batch_demo"] = {"triggered": True, "count": 30}
 
+            elif name == "generate_heart_action_plan":
+                vitals = args.get("vitals") or {}
+                if vitals:
+                    updated_patient.update(vitals)
+                    ui_commands.append({"type": "set_vitals", "vitals": updated_patient, "model": target_model})
+                plan_out = self.ml.build_action_plan(
+                    updated_patient,
+                    target_risk_pct=float(args.get("target_risk_pct", 25.0)),
+                    selected_model=target_model,
+                )
+                ui_commands.append({"type": "switch_tab", "tab": "predictor"})
+                ui_commands.append({"type": "show_action_plan", "plan": plan_out})
+                tool_outputs["action_plan"] = {
+                    "baseline_prob": plan_out["baseline_prob"],
+                    "projected_final_prob": plan_out["projected_final_prob"],
+                    "heart_age": plan_out["heart_age"],
+                    "steps": plan_out["steps"][:4],
+                    "walking_zone": plan_out["walking_zone"],
+                    "doctor_questions": plan_out["doctor_questions"][:3],
+                }
+
         return ui_commands, tool_outputs, updated_patient
 
     def natural_slot_autopilot(self, message: str, current_patient: dict, active_model: str):
@@ -146,6 +167,21 @@ class HeartAgentService:
             extracted.setdefault("ST_Slope", "Up")
             extracted.setdefault("Oldpeak", 0.0)
             extracted.setdefault("MaxHR", 150)
+
+        if any(k in q for k in ["action plan", "heart age", "walking zone", "doctor question", "7-day", "pathfinder", "how do i lower"]):
+            ui_cmds, outs, _ = self.execute_tools([{"tool": "generate_heart_action_plan", "args": {"target_risk_pct": 25}}], current_patient, active_model)
+            ap = outs.get("action_plan", {})
+            ha = ap.get("heart_age", {})
+            wz = ap.get("walking_zone", {})
+            steps = ap.get("steps", [])
+            top_step = f"\n- **#1 Step:** {steps[0]['title']} (`{steps[0]['before_pct']}%` -> `{steps[0]['after_pct']}%`)" if steps else ""
+            return (
+                f"I generated your live **Action Plan & Doctor Visit Card** on screen:\n"
+                f"- **Estimated Heart Strain Age:** `{ha.get('estimated_heart_age')} yrs` vs Calendar Age `{ha.get('calendar_age')} yrs` (peer avg `{ha.get('peer_avg_risk')}%`)\n"
+                f"- **Safe Brisk-Walk HR Zone:** `{wz.get('low_bpm')}–{wz.get('high_bpm')} bpm`{top_step}",
+                ui_cmds,
+                ["Simulate 30-min daily walk", "Copy questions for my doctor", "What if my BP improves to 118?"],
+            )
 
         if any(k in q for k in ["a/b test", "ab test", "mcnemar", "bootstrap", "scaling ablation", "compare champion"]):
             ui_cmds, outs, _ = self.execute_tools([{"tool": "run_ab_comparison", "args": {}}], current_patient, active_model)
@@ -237,7 +273,8 @@ class HeartAgentService:
             "3. `run_whatif_simulation`: args={} — evaluates modifiable lifestyle targets.\n"
             "4. `simulate_research_threshold`: args={\"threshold\": 0.1..0.9, \"model\": \"ensemble\"|\"svm\"|\"logistic\"} — switches to Research Lab and updates decision cutoff.\n"
             "5. `run_batch_demo`: args={} — opens Batch CSV and runs 30-patient cohort screening.\n"
-            "6. `switch_tab`: args={\"tab\": \"predictor\"|\"research\"|\"batch\"|\"explorer\"}.\n\n"
+            "6. `generate_heart_action_plan`: args={\"target_risk_pct\": 25} — computes Heart Strain Age, shortest step-by-step path to lower risk, safe walking HR zone, and doctor-visit questions.\n"
+            "7. `switch_tab`: args={\"tab\": \"predictor\"|\"research\"|\"batch\"|\"explorer\"}.\n\n"
             "Respond ONLY with valid JSON: {\"needs_tools\": true|false, \"tool_calls\": [{\"tool\": \"...\", \"args\": {...}}], \"direct_reply\": \"...\", \"follow_up_chips\": [\"...\"]}"
         )
         planner_input = f"Active Model: {active_model}\nCurrent Form:\n{json.dumps(patient_data)}\n\nConversation:\n{history_txt}\n\nUser: {message}"

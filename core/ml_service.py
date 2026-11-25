@@ -69,7 +69,27 @@ class HeartMLService:
             except Exception as exc:
                 print(f"[HeartMLService] Warning loading heart.csv: {exc}")
 
+        self.cohort_scores_df = self._build_cohort_reference()
         self.stats_cache = self._compute_dataset_stats()
+
+    def _build_cohort_reference(self):
+        if self.df_raw is None or not self.is_ready:
+            return None
+        try:
+            ref_pipe = self.pipelines.get("ensemble") or self.pipelines.get("eng_svm") or self.pipelines["svm"]
+            df_norm = self.df_raw[RAW_FEATURE_ORDER].copy()
+            df_norm["RestingBP"] = pd.to_numeric(df_norm["RestingBP"], errors="coerce").replace(0, np.nan)
+            df_norm["Cholesterol"] = pd.to_numeric(df_norm["Cholesterol"], errors="coerce").replace(0, np.nan)
+            probs = ref_pipe.predict_proba(df_norm)[:, 1] * 100.0
+            return pd.DataFrame({
+                "Age": pd.to_numeric(self.df_raw["Age"], errors="coerce"),
+                "Sex": self.df_raw["Sex"].astype(str),
+                "HeartDisease": pd.to_numeric(self.df_raw["HeartDisease"], errors="coerce"),
+                "pred_prob": probs,
+            })
+        except Exception as exc:
+            print(f"[HeartMLService] Warning building cohort reference: {exc}")
+            return None
 
     @property
     def is_ready(self) -> bool:
@@ -321,6 +341,7 @@ class HeartMLService:
         cv_str = f"{round(float(bench_chosen['cv_accuracy'])*100, 2)}% CV" if bench_chosen.get("cv_accuracy") else "Validated"
         auc_str = f"{round(float(bench_chosen['test_roc_auc']), 3)} AUC" if bench_chosen.get("test_roc_auc") else ""
         active_label = f"{self.MODEL_FILES[chosen][1]} · {cv_str}" + (f" · {auc_str}" if auc_str else "")
+        cohort_insight = self.compute_heart_age_and_cohort(clean_dict, primary_prob)
 
         return {
             "active_model": chosen,
@@ -330,6 +351,7 @@ class HeartMLService:
             "risk_level": risk_level,
             "risk_color": risk_color,
             "risk_description": risk_desc,
+            "heart_age": cohort_insight,
             "feature_impacts": active_impacts,
             "lr_impacts": lr_impacts,
             "svm_impacts": svm_impacts,
@@ -546,3 +568,267 @@ class HeartMLService:
             s["RecordID"] = f"UCI-{i + 1:04d}"
             s["Name"] = f"{rng.choice(first_names)} {rng.choice(last_names)}"
         return samples
+
+    def compute_heart_age_and_cohort(self, clean_dict: dict, primary_prob: float) -> dict:
+        age = int(round(clean_dict.get("Age", 50)))
+        sex = str(clean_dict.get("Sex", "M"))
+        prob_pct = round(float(primary_prob) * 100.0, 1)
+        band_low, band_high = max(20, age - 5), min(90, age + 5)
+
+        if getattr(self, "cohort_scores_df", None) is None or self.cohort_scores_df.empty:
+            return {
+                "calendar_age": age,
+                "estimated_heart_age": age,
+                "age_gap_years": 0,
+                "peer_count": 0,
+                "peer_avg_risk": prob_pct,
+                "lower_than_peers_pct": 50,
+                "band_label": f"Ages {band_low}-{band_high}",
+                "summary": "Cohort benchmark unavailable.",
+            }
+
+        df_c = self.cohort_scores_df
+        same_age_sex = df_c[(df_c["Age"] >= band_low) & (df_c["Age"] <= band_high) & (df_c["Sex"] == sex)]
+        if len(same_age_sex) >= 25:
+            peers = same_age_sex
+            scope = f"{'Men' if sex == 'M' else 'Women'} aged {band_low}-{band_high}"
+        else:
+            same_age = df_c[(df_c["Age"] >= band_low) & (df_c["Age"] <= band_high)]
+            if len(same_age) >= 20:
+                peers = same_age
+                scope = f"Adults aged {band_low}-{band_high}"
+            else:
+                peers = df_c
+                scope = "All 918 cohort adults"
+
+        peer_avg = round(float(peers["pred_prob"].mean()), 1)
+        higher_cnt = int((peers["pred_prob"] > prob_pct).sum())
+        lower_than_pct = int(round((higher_cnt / max(len(peers), 1)) * 100))
+        gap_years = int(round(np.clip((prob_pct - peer_avg) * 0.22, -12, 18)))
+        heart_age = int(np.clip(age + gap_years, 22, 88))
+
+        if gap_years <= -2:
+            summary = f"Estimated heart strain age {heart_age} ({abs(gap_years)} yrs younger than {age}) — lower modeled risk than {lower_than_pct}% of {scope.lower()} (peer avg {peer_avg}%)."
+        elif gap_years >= 3:
+            summary = f"Estimated heart strain age {heart_age} (+{gap_years} yrs above {age}) — higher modeled strain than {100 - lower_than_pct}% of {scope.lower()} (peer avg {peer_avg}%)."
+        else:
+            summary = f"Estimated heart strain age {heart_age} closely matches your calendar age ({age}), tracking near the peer average ({peer_avg}% across n={len(peers)})."
+
+        return {
+            "calendar_age": age,
+            "estimated_heart_age": heart_age,
+            "age_gap_years": gap_years,
+            "peer_count": int(len(peers)),
+            "peer_avg_risk": peer_avg,
+            "lower_than_peers_pct": lower_than_pct,
+            "band_label": scope,
+            "summary": summary,
+        }
+
+    def build_action_plan(self, data: dict, target_risk_pct: float = 25.0, selected_model=None) -> dict:
+        pred = self.run_prediction(data, selected_model=selected_model)
+        chosen = pred["active_model"]
+        pipe = self.pipelines[chosen]
+        clean_dict, imputed_fields, _ = self.normalize_patient_payload(data)
+        resolved = dict(pred["resolved_inputs"])
+        base_prob = float(pred["probability"])
+        age = int(round(resolved.get("Age", 50)))
+        bp = float(resolved.get("RestingBP", 130))
+        chol = float(resolved.get("Cholesterol", 220))
+        fbs = int(resolved.get("FastingBS", 0))
+        max_hr = float(resolved.get("MaxHR", 140))
+        ex_ang = str(resolved.get("ExerciseAngina", "N"))
+        oldpeak = float(resolved.get("Oldpeak", 0.0))
+        st_slope = str(resolved.get("ST_Slope", "Up"))
+        cp = str(resolved.get("ChestPainType", "ASY"))
+
+        target_hr = min(176, int(round(0.84 * max(110, 220 - age))))
+        candidates = []
+        if bp > 124:
+            candidates.append({
+                "key": "bp_control",
+                "title": f"Steadier Blood Pressure (118 mmHg vs {int(round(bp))})",
+                "category": "lifestyle",
+                "why_it_helps": "Lower resting systolic pressure reduces daily arterial strain and Rate-Pressure workload.",
+                "patch": {"RestingBP": 118},
+            })
+        if max_hr < target_hr - 6:
+            candidates.append({
+                "key": "aerobic_fitness",
+                "title": f"Gradual Cardio Stamina (+{int(round(min(22, target_hr - max_hr)))} bpm peak capacity)",
+                "category": "lifestyle",
+                "why_it_helps": "Consistent brisk walking improves heart-rate reserve during exertion.",
+                "patch": {"MaxHR": int(round(min(target_hr, max_hr + 20)))},
+            })
+        if fbs == 1:
+            candidates.append({
+                "key": "sugar_control",
+                "title": "Normalize Fasting Blood Sugar (<120 mg/dL)",
+                "category": "lifestyle",
+                "why_it_helps": "Stable glucose reduces long-term vascular stiffness and endothelial irritation.",
+                "patch": {"FastingBS": 0},
+            })
+        if "Cholesterol" not in imputed_fields and chol > 205:
+            candidates.append({
+                "key": "lipid_care",
+                "title": f"Lower LDL/Cholesterol Toward 185 mg/dL (from {int(round(chol))})",
+                "category": "lifestyle",
+                "why_it_helps": "Improving blood lipids reduces plaque buildup pressure over time.",
+                "patch": {"Cholesterol": 185},
+            })
+        if ex_ang == "Y" or st_slope != "Up" or oldpeak >= 1.2:
+            patch_clin = {}
+            if ex_ang == "Y":
+                patch_clin["ExerciseAngina"] = "N"
+            if st_slope != "Up":
+                patch_clin["ST_Slope"] = "Up"
+            if oldpeak >= 1.2:
+                patch_clin["Oldpeak"] = 0.4
+            candidates.append({
+                "key": "clinical_followup",
+                "title": "Resolve Exertion Symptoms / Stress-Recovery With Doctor",
+                "category": "clinical_followup",
+                "why_it_helps": "Tracks the combined impact if medical care resolves chest tightness or flat ECG recovery.",
+                "patch": patch_clin,
+            })
+
+        def _score_state(state_dict):
+            c_d, _, _ = self.normalize_patient_payload(state_dict)
+            df_s = pd.DataFrame([c_d])[RAW_FEATURE_ORDER]
+            return round(float(pipe.predict_proba(df_s)[0][1]) * 100.0, 1)
+
+        steps = []
+        running_state = dict(data)
+        running_prob = base_prob
+        combined_patch = {}
+        remaining = list(candidates)
+        while remaining and (running_prob > target_risk_pct or not steps):
+            scored = []
+            for cand in remaining:
+                trial = {**running_state, **cand["patch"]}
+                after_p = _score_state(trial)
+                scored.append((after_p - running_prob, after_p, cand))
+            scored.sort(key=lambda item: item[0])
+            best_delta, best_after, best_cand = scored[0]
+            if best_delta >= -0.3 and steps:
+                break
+            steps.append({
+                "step": len(steps) + 1,
+                "key": best_cand["key"],
+                "title": best_cand["title"],
+                "category": best_cand["category"],
+                "why_it_helps": best_cand["why_it_helps"],
+                "before_pct": running_prob,
+                "after_pct": best_after,
+                "step_delta_pct": round(best_after - running_prob, 1),
+                "patch": best_cand["patch"],
+            })
+            running_state.update(best_cand["patch"])
+            combined_patch.update(best_cand["patch"])
+            running_prob = best_after
+            remaining.remove(best_cand)
+
+        max_hr_theory = max(115, 220 - age)
+        if ex_ang == "Y" or base_prob >= 70.0:
+            zone_low = int(round(0.45 * max_hr_theory))
+            zone_high = int(round(0.60 * max_hr_theory))
+            zone_note = "Because chest tightness or elevated strain is flagged, stay at a gentle conversational pace until cleared by a clinician."
+        else:
+            zone_low = int(round(0.55 * max_hr_theory))
+            zone_high = int(round(0.70 * max_hr_theory))
+            zone_note = "Target comfortable brisk-walk heart rate where you can still speak full sentences easily."
+
+        # Playful everyday habit stress tests (all scored with real active pipeline)
+        habit_specs = [
+            {
+                "id": "walk_90d",
+                "label": "Walk 30m Daily (12 Weeks)",
+                "badge": "Daily Habit",
+                "tone": "positive",
+                "patch": {"RestingBP": max(112, int(round(bp - 8))), "MaxHR": min(185, int(round(max_hr + 12)))},
+            },
+            {
+                "id": "dash_meals",
+                "label": "Heart-Smart Meals & Low Salt",
+                "badge": "Nutrition",
+                "tone": "positive",
+                "patch": {
+                    "RestingBP": max(114, int(round(bp - 10))),
+                    **({"Cholesterol": max(170, int(round(chol - 25)))} if "Cholesterol" not in imputed_fields else {}),
+                },
+            },
+            {
+                "id": "stress_week",
+                "label": "High-Stress / Poor Sleep Week",
+                "badge": "Stress Test",
+                "tone": "caution",
+                "patch": {"RestingBP": min(190, int(round(bp + 14))), "MaxHR": max(85, int(round(max_hr - 8)))},
+            },
+        ]
+        life_scenarios = []
+        for spec in habit_specs:
+            sim_prob = _score_state({**data, **spec["patch"]})
+            sim_age = self.compute_heart_age_and_cohort({**clean_dict, **spec["patch"]}, sim_prob / 100.0)["estimated_heart_age"]
+            life_scenarios.append({
+                "id": spec["id"],
+                "label": spec["label"],
+                "badge": spec["badge"],
+                "tone": spec["tone"],
+                "before_pct": base_prob,
+                "after_pct": sim_prob,
+                "delta_pct": round(sim_prob - base_prob, 1),
+                "projected_heart_age": sim_age,
+                "patch": spec["patch"],
+            })
+
+        weekly_plan = [
+            {"days": "Mon · Wed · Fri", "habit": f"25-30 min walk keeping pulse near {zone_low}-{zone_high} bpm", "focus": "Cardio Reserve"},
+            {"days": "Tue · Thu", "habit": "Swap salty packaged snacks for potassium-rich fruit, oats, or unsalted nuts" if bp >= 128 else "15 min post-dinner stroll + stretch break to keep vessels supple", "focus": "Blood Pressure & Vessels"},
+            {"days": "Sat", "habit": "Log morning resting BP twice while seated quietly for 5 minutes", "focus": "Baseline Tracking"},
+            {"days": "Sun", "habit": "Prep balanced high-fiber lunches + prioritize 7.5 hrs recovery sleep", "focus": "Stress & Lipids"},
+        ]
+
+        doctor_questions = []
+        if "Cholesterol" in imputed_fields or "RestingBP" in imputed_fields:
+            doctor_questions.append("Since lab BP or cholesterol values were missing today, can we schedule a simple fasting lipid and cuff check?")
+        if bp >= 130:
+            doctor_questions.append(f"My resting systolic BP is around {int(round(bp))} mmHg — what home blood-pressure goal works best for my age ({age})?")
+        if ex_ang == "Y" or cp in ("TA", "ASY") and base_prob >= 45:
+            doctor_questions.append("I noted exertion chest discomfort or atypical signals — would a supervised exercise stress ECG help rule out coronary strain?")
+        if st_slope != "Up" or oldpeak >= 1.0:
+            doctor_questions.append(f"My ECG recovery showed ST slope '{st_slope}' and {oldpeak} mm shift — should we review those trace details together?")
+        if fbs == 1:
+            doctor_questions.append("With fasting blood sugar flagged >120 mg/dL, should we check HbA1c for a 3-month average?")
+        if len(doctor_questions) < 3:
+            doctor_questions.append("Based on my current labs and lifestyle, how often should I repeat routine heart checkups?")
+
+        clinic_summary_text = (
+            f"CardioInsight Screening Note (Educational ML Summary - Not a Diagnosis)\n"
+            f"Profile: {age}y {'Male' if resolved.get('Sex') == 'M' else 'Female'} | Modeled Risk: {base_prob}% ({pred['risk_level']})\n"
+            f"Cohort Heart-Strain Age: {pred['heart_age']['estimated_heart_age']} yrs (Peer Avg {pred['heart_age']['peer_avg_risk']}%)\n"
+            f"Key Inputs: BP {int(round(bp))} mmHg{' (avg imputed)' if 'RestingBP' in imputed_fields else ''}, "
+            f"Chol {int(round(chol))} mg/dL{' (avg imputed)' if 'Cholesterol' in imputed_fields else ''}, "
+            f"Peak HR {int(round(max_hr))} bpm, Fasting Sugar {'>120' if fbs == 1 else '<=120'}\n"
+            f"Questions for Clinician:\n" + "\n".join(f"- {q}" for q in doctor_questions)
+        )
+
+        return {
+            "active_model": pred["active_model_label"],
+            "baseline_prob": base_prob,
+            "target_risk_pct": round(float(target_risk_pct), 1),
+            "projected_final_prob": running_prob,
+            "total_drop_pct": round(running_prob - base_prob, 1),
+            "reached_target": bool(running_prob <= target_risk_pct),
+            "heart_age": pred["heart_age"],
+            "steps": steps,
+            "combined_patch": combined_patch,
+            "walking_zone": {
+                "low_bpm": zone_low,
+                "high_bpm": zone_high,
+                "note": zone_note,
+            },
+            "life_scenarios": life_scenarios,
+            "weekly_plan": weekly_plan,
+            "doctor_questions": doctor_questions,
+            "clinic_summary_text": clinic_summary_text,
+        }

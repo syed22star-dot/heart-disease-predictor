@@ -74,3 +74,28 @@ def test_predict_ab_compare_whatif_threshold_and_batch():
     rbat = client.post("/api/batch", json={"rows": [patient, {**patient, "Age": 39, "Sex": "F", "ChestPainType": "ATA", "ExerciseAngina": "N", "ST_Slope": "Up", "Oldpeak": 0.0}]})
     assert rbat.status_code == 200
     assert rbat.get_json()["summary"]["total_patients"] == 2
+
+
+def test_heart_age_and_action_plan_endpoint():
+    client = app.test_client()
+    patient = {
+        "Age": 58, "Sex": "M", "ChestPainType": "ASY", "RestingBP": 150,
+        "Cholesterol": 270, "FastingBS": 1, "RestingECG": "ST", "MaxHR": 118,
+        "ExerciseAngina": "Y", "Oldpeak": 1.8, "ST_Slope": "Flat", "model": "ensemble",
+    }
+    rp = client.post("/api/predict", json=patient)
+    assert rp.status_code == 200
+    ha = rp.get_json().get("heart_age", {})
+    assert ha.get("calendar_age") == 58
+    assert isinstance(ha.get("estimated_heart_age"), int)
+    assert ha.get("peer_count", 0) > 0
+
+    rap = client.post("/api/action-plan", json={**patient, "target_risk_pct": 25.0})
+    assert rap.status_code == 200
+    ap = rap.get_json()
+    assert len(ap.get("steps", [])) >= 1
+    assert len(ap.get("life_scenarios", [])) == 3
+    assert len(ap.get("weekly_plan", [])) == 4
+    assert len(ap.get("doctor_questions", [])) >= 3
+    assert ap["walking_zone"]["low_bpm"] < ap["walking_zone"]["high_bpm"]
+    assert "Screening Note" in ap["clinic_summary_text"]
