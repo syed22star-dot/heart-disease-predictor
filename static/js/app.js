@@ -22,9 +22,13 @@ const rowsPerPage = 12;
 
 let agentHistory = [];
 const charts = {};
+let heartFoldsMode = 'top';
+let heartRocMode = 'ab';
+let currentDcaThreshold = 0.50;
 
 window.addEventListener('DOMContentLoaded', async () => {
   lucide.createIcons();
+  initDraggableChatbot('agent-drawer', 'agent-drag-handle', 'agent-fab-btn', 'cardio_chat_pos');
   loadSavedAgentSettings();
   resetAllInputs(false);
   await Promise.all([checkHealth(), loadStats(), loadBenchmarks(), loadSamples()]);
@@ -473,14 +477,76 @@ async function runWhatIf(payload) {
 function applyPatchFromUri(encoded) { applyPatchObject(JSON.parse(decodeURIComponent(encoded)), true); switchMode('clinical'); showToast('Simulated healthy target in Clinical Sliders!'); }
 
 /* ---------------- ML Research & A/B Lab ---------------- */
+const HEART_STORY_TEXT = {
+  1: '<strong>Why Step 1 Matters:</strong> In raw UCI hospital logs, <code>172</code> patients have Cholesterol = <code>0</code> because no lipid lab was drawn. Naive AI treats &ldquo;0&rdquo; as ultra-low cholesterol; our transformer converts <code>0 &rarr; NaN</code>, imputes only from training folds, and adds a <code>Missing_Cholesterol</code> clue flag.',
+  2: '<strong>Why Step 2 Matters:</strong> Instead of reading Resting BP (e.g. 150) and Peak Heart Rate (e.g. 130) separately, we compute cardiac physiology ratios like <code>Rate-Pressure Product (BP &times; MaxHR / 1000)</code> and <code>HR Reserve % = MaxHR / (220 - Age)</code>.',
+  3: '<strong>Why Step 3 Matters:</strong> Cholesterol spans <code>100&ndash;600</code> while ST Shift (<code>Oldpeak</code>) spans <code>0&ndash;6</code>. <strong>Yeo-Johnson Power Scaling</strong> smooths skewed spikes so SVM &amp; LogReg treat every clue fairly (+2.17% test gain).',
+  4: '<strong>Why Step 4 Matters:</strong> Combining <strong>Engineered SVM</strong>, <strong>Engineered LogReg</strong>, and <strong>Calibrated Gradient Boosting</strong> in a stacked meta-voter reaches <strong>90.22% accuracy</strong> and cuts calibration Brier error across <code>95.6%</code> of bootstrap trials.',
+};
+
+const FEATURE_PLAIN_HELP = {
+  ST_Slope: '<strong>ST Slope (Post-Exercise Recovery):</strong> Shows how quickly heart electrical waves bounce back after peak exertion. A &ldquo;Flat&rdquo; or &ldquo;Down&rdquo; recovery is the #1 pattern linked to coronary strain.',
+  ChestPainType: '<strong>Chest Comfort Pattern:</strong> Silent (ASY) ischemia patterns or squeezing exertion pain (TA) carry sharply different risk weights than non-cardiac sharp discomfort (NAP).',
+  ExerciseAngina: '<strong>Exercise Angina (Tightness During Activity):</strong> Chest tightness triggered by physical effort signals the heart muscle needs more oxygen than narrowed arteries easily supply.',
+  Oldpeak: '<strong>ST Depression (Oldpeak):</strong> Millimeters the ECG ST-segment dips during stress testing &mdash; higher shifts track stronger exercise-induced strain.',
+  Sex: '<strong>Biological Sex:</strong> Baseline cardiovascular risk curves differ between men and women at the same age in the 918-patient cohort.',
+  Cholesterol: '<strong>Cholesterol Level (+ Missing Flag):</strong> Elevated lipids increase plaque likelihood over time; missing (0) labs are safely imputed without leakage.',
+  MaxHR: '<strong>Peak Exercise Heart Rate:</strong> Reaching closer to age-expected peak heart rate (<code>220 - Age</code>) usually signals stronger cardiovascular reserve.',
+  FastingBS: '<strong>Fasting Blood Sugar &gt; 120:</strong> Elevated morning sugar increases long-term blood vessel stiffness and strain.',
+  Age: '<strong>Age:</strong> Older cardiovascular systems accumulate statistical risk steadily across decades.',
+  RestingBP: '<strong>Resting Blood Pressure:</strong> Chronically elevated resting pressure increases daily workload on the heart muscle (<code>Rate-Pressure Product</code>).',
+  RestingECG: '<strong>Resting Heart ECG:</strong> Captures baseline rhythm or ventricular enlargement clues before exercise begins.',
+};
+
+function selectHeartStoryStep(step) {
+  [1, 2, 3, 4].forEach(i => {
+    const el = document.getElementById(`hstep-${i}`);
+    if (!el) return;
+    el.className = i === step
+      ? 'soft-card p-3.5 rounded-xl text-left border-2 border-teal-600 bg-teal-50/40'
+      : 'soft-card p-3.5 rounded-xl text-left hover:border-teal-300';
+  });
+  const det = document.getElementById('heart-story-detail');
+  if (det) {
+    det.innerHTML = `<div>${HEART_STORY_TEXT[step] || ''}</div><button type="button" onclick="askAgentTopic('Explain in simple everyday words how CardioInsight predicts heart risk step by step')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold hover:bg-teal-50">Ask AI Tutor</button>`;
+  }
+}
+
+async function runLabSample(kind) {
+  const presets = {
+    healthy: { Age: 41, Sex: 'F', ChestPainType: 'ATA', RestingBP: 116, Cholesterol: 190, FastingBS: 0, RestingECG: 'Normal', MaxHR: 174, ExerciseAngina: 'N', Oldpeak: 0.0, ST_Slope: 'Up' },
+    moderate: { Age: 54, Sex: 'M', ChestPainType: 'NAP', RestingBP: 138, Cholesterol: 0, FastingBS: 0, RestingECG: 'Normal', MaxHR: 142, ExerciseAngina: 'N', Oldpeak: 1.1, ST_Slope: 'Flat' },
+    high: { Age: 61, Sex: 'M', ChestPainType: 'ASY', RestingBP: 152, Cholesterol: 295, FastingBS: 1, RestingECG: 'ST', MaxHR: 112, ExerciseAngina: 'Y', Oldpeak: 2.4, ST_Slope: 'Flat' },
+  };
+  const row = presets[kind] || presets.moderate;
+  applyPatientObject(row, true, false);
+  await triggerPrediction();
+  await runAbArena();
+}
+
+function setHeartFoldsFilter(mode) {
+  heartFoldsMode = mode;
+  document.getElementById('hfold-btn-top').className = mode === 'top' ? 'px-2 py-1 rounded bg-white text-teal-800 shadow-sm' : 'px-2 py-1 rounded text-slate-600';
+  document.getElementById('hfold-btn-all').className = mode === 'all' ? 'px-2 py-1 rounded bg-white text-teal-800 shadow-sm' : 'px-2 py-1 rounded text-slate-600';
+  drawHeartFoldsChart();
+}
+
+function setHeartRocFilter(mode) {
+  heartRocMode = mode;
+  document.getElementById('hroc-btn-ab').className = mode === 'ab' ? 'px-2 py-1 rounded bg-white text-teal-800 shadow-sm' : 'px-2 py-1 rounded text-slate-600';
+  document.getElementById('hroc-btn-all').className = mode === 'all' ? 'px-2 py-1 rounded bg-white text-teal-800 shadow-sm' : 'px-2 py-1 rounded text-slate-600';
+  drawHeartRocChart();
+}
+
 async function loadBenchmarks() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/benchmarks`);
     benchmarksData = await res.json();
     const tbody = document.getElementById('val-benchmark-tbody');
     if (benchmarksData?.benchmarks && tbody) {
+      const simKeys = new Set(['svm', 'logistic', 'eng_svm', 'ensemble']);
       tbody.innerHTML = benchmarksData.benchmarks.map((b, i) => `
-        <tr class="${b.key === 'ensemble' ? 'bg-teal-50/60' : ''}">
+        <tr onclick="${simKeys.has(b.key) ? `document.getElementById('thresh-model').value='${b.key}';updateThresholdSim();showToast('Switched Cutoff Simulator to ${escapeHtml(b.model)}');` : `showToast('${escapeHtml(b.model)}: ${(b.test_accuracy*100).toFixed(2)}% Test Acc');`}" class="${b.key === 'ensemble' ? 'bg-teal-50/60' : ''} cursor-pointer hover:bg-teal-50/40 transition">
           <td class="p-3 font-bold text-slate-900">${escapeHtml(b.model)} ${b.tier_badge ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">${escapeHtml(b.tier_badge)}</span>` : ''}</td>
           <td class="p-3 font-mono font-bold text-teal-800">${(b.cv_accuracy * 100).toFixed(2)}%</td>
           <td class="p-3 font-mono text-slate-500">&plusmn;${(b.cv_accuracy_sd * 100).toFixed(2)}%</td>
@@ -496,7 +562,7 @@ async function loadBenchmarks() {
     const abTbody = document.getElementById('ablation-tbody');
     if (abTbody && Array.isArray(benchmarksData?.scaling_ablation)) {
       abTbody.innerHTML = benchmarksData.scaling_ablation.map((r, i) => `
-        <tr class="${i === 0 ? 'bg-teal-50/50' : ''}">
+        <tr class="${i === 0 ? 'bg-teal-50/50' : ''} hover:bg-slate-50 transition">
           <td class="p-2.5 font-bold text-slate-800">${escapeHtml(r.feature_set)}</td>
           <td class="p-2.5 text-slate-700">${escapeHtml(r.scaler)}</td>
           <td class="p-2.5 font-mono text-slate-700">${escapeHtml(r.estimator)}</td>
@@ -521,15 +587,15 @@ function renderAbStatsPanel() {
   const c = mc.contingency || {};
   box.innerHTML = `
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">Test Acc Delta (95% CI)</div><div class="text-sm font-extrabold ${bt.accuracy_delta_pct?.mean >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${bt.accuracy_delta_pct?.mean >= 0 ? '+' : ''}${bt.accuracy_delta_pct?.mean}%</div><div class="text-[10px] font-mono text-slate-500">[${bt.accuracy_delta_pct?.ci_low}%, +${bt.accuracy_delta_pct?.ci_high}%]</div></div>
-      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">Brier Delta (Lower Better)</div><div class="text-sm font-extrabold ${bt.brier_delta?.mean <= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${bt.brier_delta?.mean}</div><div class="text-[10px] font-mono text-slate-500">${bt.prob_variant_beats_control_brier}% Boot Win</div></div>
-      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">McNemar Exact p-val</div><div class="text-sm font-extrabold text-slate-900 mt-0.5">p = ${mc.p_value}</div><div class="text-[10px] font-mono text-slate-500">${mc.net_wins_for_variant >= 0 ? '+' : ''}${mc.net_wins_for_variant} net discordant</div></div>
-      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">AUC Beats Control</div><div class="text-sm font-extrabold text-teal-800 mt-0.5">${bt.prob_variant_beats_control_auc}%</div><div class="text-[10px] font-mono text-slate-500">Across ${bt.n_bootstrap} resamples</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">Accuracy Gain (95% CI)</div><div class="text-sm font-extrabold ${bt.accuracy_delta_pct?.mean >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${bt.accuracy_delta_pct?.mean >= 0 ? '+' : ''}${bt.accuracy_delta_pct?.mean}%</div><div class="text-[10px] font-mono text-slate-500">[${bt.accuracy_delta_pct?.ci_low}%, +${bt.accuracy_delta_pct?.ci_high}%]</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">Error Drop (Brier)</div><div class="text-sm font-extrabold ${bt.brier_delta?.mean <= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${bt.brier_delta?.mean}</div><div class="text-[10px] font-mono text-slate-500">${bt.prob_variant_beats_control_brier}% Boot Win</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">McNemar Exact p-val</div><div class="text-sm font-extrabold text-slate-900 mt-0.5">p = ${mc.p_value}</div><div class="text-[10px] font-mono text-slate-500">${mc.net_wins_for_variant >= 0 ? '+' : ''}${mc.net_wins_for_variant} net head-to-head</div></div>
+      <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500">AUC Beats Old Model</div><div class="text-sm font-extrabold text-teal-800 mt-0.5">${bt.prob_variant_beats_control_auc}%</div><div class="text-[10px] font-mono text-slate-500">In ${bt.n_bootstrap} random splits</div></div>
     </div>
     <div class="grid grid-cols-4 gap-2 text-center text-[11px] pt-1">
-      <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="font-mono font-bold text-emerald-800">${c.both_correct}</div><div class="text-slate-600">Both Correct</div></div>
-      <div class="p-2 rounded-lg bg-teal-50 border border-teal-200"><div class="font-mono font-bold text-teal-800">${c.variant_only_correct}</div><div class="text-slate-600">Variant Only Won</div></div>
-      <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><div class="font-mono font-bold text-amber-800">${c.control_only_correct}</div><div class="text-slate-600">Control Only Won</div></div>
+      <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="font-mono font-bold text-emerald-800">${c.both_correct}</div><div class="text-slate-600">Both Got Right</div></div>
+      <div class="p-2 rounded-lg bg-teal-50 border border-teal-200"><div class="font-mono font-bold text-teal-800">${c.variant_only_correct}</div><div class="text-slate-600">New AI Fixed</div></div>
+      <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><div class="font-mono font-bold text-amber-800">${c.control_only_correct}</div><div class="text-slate-600">Old AI Only</div></div>
       <div class="p-2 rounded-lg bg-slate-100 border border-slate-200"><div class="font-mono font-bold text-slate-700">${c.both_wrong}</div><div class="text-slate-600">Both Missed</div></div>
     </div>
   `;
@@ -537,11 +603,13 @@ function renderAbStatsPanel() {
 
 async function runAbArena() {
   const box = document.getElementById('live-ab-arena');
+  const xray = document.getElementById('heart-live-xray');
   if (!box) return;
   try {
+    const p = getFormData();
     const res = await fetch(`${BACKEND_URL}/api/ab-compare`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...getFormData(), control: 'svm', variant: 'ensemble' }),
+      body: JSON.stringify({ ...p, control: 'svm', variant: 'ensemble' }),
     });
     const d = await res.json();
     box.innerHTML = `
@@ -554,51 +622,102 @@ async function runAbArena() {
         <span class="font-bold ${d.decision_flip ? 'text-amber-700' : 'text-emerald-700'}">${d.decision_flip ? 'Classification Flip' : 'Unanimous Classification'}</span>
       </div>
     `;
+    if (xray) {
+      const bio = d.engineered_biomarkers || [];
+      const hrr = bio.find(x => x.key === 'HR_Reserve_Pct')?.value || '--';
+      const rpp = bio.find(x => x.key === 'Rate_Pressure_Product')?.value || '--';
+      const str = bio.find(x => x.key === 'Exercise_Stress_Score')?.value || '--';
+      const mis = p.Cholesterol === 0 || p.RestingBP === 0 ? 'Imputed 0-labs + Flagged' : 'All Labs Present';
+      xray.innerHTML = `<div class="flex flex-wrap items-center gap-2 text-[11px]"><span class="font-extrabold text-teal-900">Live Trace:</span><span class="px-2 py-0.5 rounded bg-white border border-slate-200"><strong>1. Clean:</strong> ${p.Age}y ${p.Sex}, BP ${p.RestingBP || 'Avg'} (${mis})</span><span>&rarr;</span><span class="px-2 py-0.5 rounded bg-white border border-slate-200"><strong>2. Ratios:</strong> HR Reserve ${hrr}, RPP ${rpp}, Stress ${str}</span><span>&rarr;</span><span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold border border-teal-200"><strong>4. Verdict:</strong> Old ${d.control.probability}% vs New ${d.variant.probability}% (${d.variant.risk_level})</span></div>`;
+    }
   } catch (err) { console.error(err); }
 }
 
 async function updateThresholdSim() {
-  const th = document.getElementById('thresh-slider').value;
-  document.getElementById('thresh-val').textContent = Number(th).toFixed(2);
+  const th = Number(document.getElementById('thresh-slider').value);
+  currentDcaThreshold = th;
+  document.getElementById('thresh-val').textContent = th.toFixed(2);
+  const cutoffPill = document.getElementById('dca-active-cutoff');
+  if (cutoffPill) cutoffPill.textContent = `Cutoff ${th.toFixed(2)}`;
   try {
-    const res = await fetch(`${BACKEND_URL}/api/threshold`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ threshold: Number(th), model: document.getElementById('thresh-model').value }) });
+    const res = await fetch(`${BACKEND_URL}/api/threshold`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ threshold: th, model: document.getElementById('thresh-model').value }) });
     const d = await res.json();
     document.getElementById('th-acc').textContent = `${d.accuracy}%`; document.getElementById('th-sens').textContent = `${d.sensitivity_recall}%`;
     document.getElementById('th-spec').textContent = `${d.specificity}%`; document.getElementById('th-f1').textContent = `${d.f1}%`;
     document.getElementById('th-tptn').textContent = `${d.tp} / ${d.tn}`; document.getElementById('th-fpfn').textContent = `${d.fp} / ${d.fn}`;
     const nbEl = document.getElementById('th-nb'); if (nbEl) nbEl.textContent = d.net_benefit !== undefined ? d.net_benefit.toFixed(3) : '--';
+    const sumEl = document.getElementById('th-plain-summary');
+    if (sumEl) {
+      sumEl.innerHTML = `<strong>Plain-English Effect at ${(th * 100).toFixed(0)}% Alarm Cutoff:</strong> Out of 184 test patients, our AI catches <strong>${d.tp}</strong> out of <strong>${d.tp + d.fn}</strong> heart disease cases (misses <strong>${d.fn}</strong>) and sends <strong>${d.fp}</strong> extra cautionary flags among <strong>${d.tn + d.fp}</strong> healthy people.`;
+    }
+    drawHeartDecisionChart();
   } catch (err) { console.error(err); }
 }
 
-function renderResearchLab() {
-  updateThresholdSim();
-  runAbArena();
+function drawHeartFoldsChart() {
   if (!benchmarksData?.benchmarks) return;
-  const rows = benchmarksData.benchmarks.slice(0, 6);
+  const rows = heartFoldsMode === 'top' ? benchmarksData.benchmarks.slice(0, 3) : benchmarksData.benchmarks.slice(0, 6);
   const colors = ['#0f766e', '#0284c7', '#059669', '#d97706', '#7c3aed', '#64748b'];
   if (charts.folds) charts.folds.destroy();
   charts.folds = new Chart(document.getElementById('chart-val-folds'), {
     type: 'line',
-    data: { labels: ['Fold 1', 'Fold 2', 'Fold 3', 'Fold 4', 'Fold 5'], datasets: rows.map((b, idx) => ({ label: b.model, data: (b.cv_fold_accuracies || []).map(v => +(v * 100).toFixed(2)), borderColor: colors[idx % colors.length], backgroundColor: colors[idx % colors.length], tension: 0.25 })) },
-    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 75, max: 95 } } },
+    data: { labels: ['Fold 1', 'Fold 2', 'Fold 3', 'Fold 4', 'Fold 5'], datasets: rows.map((b, idx) => ({ label: b.model.replace(' (PowerTransformer (Yeo-Johnson))', ' (Yeo-J)').replace(' (Baseline 11 Feats)', ' (Base)'), data: (b.cv_fold_accuracies || []).map(v => +(v * 100).toFixed(2)), borderColor: colors[idx % colors.length], backgroundColor: colors[idx % colors.length], borderWidth: 2, tension: 0.25 })) },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { y: { min: 75, max: 95 } } },
   });
+}
+
+function drawHeartRocChart() {
+  if (!benchmarksData?.benchmarks) return;
   const svm = benchmarksData.benchmarks.find(r => r.key === 'svm');
   const lr = benchmarksData.benchmarks.find(r => r.key === 'logistic');
   const eng = benchmarksData.benchmarks.find(r => r.key === 'eng_svm');
   const ens = benchmarksData.benchmarks.find(r => r.key === 'ensemble');
   if (charts.roc) charts.roc.destroy();
   const rocSets = [];
-  if (ens) rocSets.push({ label: `Hybrid Ensemble (AUC ${ens.test_roc_auc.toFixed(4)})`, data: ens.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0f766e', borderWidth: 2.5, tension: 0.25, pointRadius: 1 });
-  if (eng) rocSets.push({ label: `Engineered SVM (AUC ${eng.test_roc_auc.toFixed(4)})`, data: eng.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#059669', tension: 0.25, pointRadius: 1 });
-  if (svm) rocSets.push({ label: `Baseline SVM (AUC ${svm.test_roc_auc.toFixed(4)})`, data: svm.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0284c7', borderDash: [5, 3], tension: 0.25, pointRadius: 1 });
-  if (lr) rocSets.push({ label: `Baseline LogReg (AUC ${lr.test_roc_auc.toFixed(4)})`, data: lr.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#d97706', tension: 0.25, pointRadius: 1 });
-  rocSets.push({ label: 'Chance', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 });
+  if (ens) rocSets.push({ label: `New Ensemble (AUC ${ens.test_roc_auc.toFixed(4)})`, data: ens.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0f766e', borderWidth: 2.5, tension: 0.25, pointRadius: 1 });
+  if (heartRocMode === 'all' && eng) rocSets.push({ label: `Engineered SVM (AUC ${eng.test_roc_auc.toFixed(4)})`, data: eng.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#059669', tension: 0.25, pointRadius: 1 });
+  if (svm) rocSets.push({ label: `Old SVM (AUC ${svm.test_roc_auc.toFixed(4)})`, data: svm.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0284c7', borderDash: [5, 3], tension: 0.25, pointRadius: 1 });
+  if (heartRocMode === 'all' && lr) rocSets.push({ label: `Baseline LogReg (AUC ${lr.test_roc_auc.toFixed(4)})`, data: lr.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#d97706', tension: 0.25, pointRadius: 1 });
+  rocSets.push({ label: 'Coin Flip', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 });
   charts.roc = new Chart(document.getElementById('chart-val-roc'), {
     type: 'line',
     data: { datasets: rocSets },
-    options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', min: 0, max: 1 }, y: { min: 0, max: 1 } } },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { type: 'linear', min: 0, max: 1 }, y: { min: 0, max: 1 } } },
   });
+}
 
+function drawHeartDecisionChart() {
+  const dcaEl = document.getElementById('chart-val-decision');
+  const dca = benchmarksData?.decision_curve;
+  if (!dcaEl || !dca) return;
+  const activeIdx = dca.thresholds.reduce((bestIdx, val, idx) => Math.abs(val - currentDcaThreshold) < Math.abs(dca.thresholds[bestIdx] - currentDcaThreshold) ? idx : bestIdx, 0);
+  const markerData = dca.thresholds.map((_, idx) => idx === activeIdx ? dca.models['Hybrid Ensemble'][idx] : null);
+  if (charts.dca) charts.dca.destroy();
+  charts.dca = new Chart(dcaEl, {
+    type: 'line',
+    data: {
+      labels: dca.thresholds,
+      datasets: [
+        { label: `Selected Cutoff (${dca.thresholds[activeIdx].toFixed(2)})`, data: markerData, borderColor: '#e11d48', backgroundColor: '#e11d48', pointRadius: 7, pointHoverRadius: 9, showLine: false },
+        { label: 'Hybrid Ensemble', data: dca.models['Hybrid Ensemble'], borderColor: '#0f766e', borderWidth: 2.5, tension: 0.2 },
+        { label: 'Baseline SVM', data: dca.models['Baseline SVM'], borderColor: '#0284c7', tension: 0.2 },
+        { label: 'Treat All', data: dca.treat_all, borderColor: '#f59e0b', borderDash: [5, 3], tension: 0.1, pointRadius: 0 },
+        { label: 'Treat None', data: dca.treat_none, borderColor: '#94a3b8', borderDash: [2, 2], pointRadius: 0 },
+      ],
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { y: { min: -0.1, max: 0.55 } } },
+  });
+}
+
+function renderResearchLab() {
+  updateThresholdSim();
+  runAbArena();
+  if (!benchmarksData?.benchmarks) return;
+  drawHeartFoldsChart();
+  drawHeartRocChart();
+
+  const svm = benchmarksData.benchmarks.find(r => r.key === 'svm');
+  const ens = benchmarksData.benchmarks.find(r => r.key === 'ensemble');
   if (charts.cal) charts.cal.destroy();
   const calEl = document.getElementById('chart-val-calibration');
   if (calEl && ens && svm) {
@@ -606,39 +725,30 @@ function renderResearchLab() {
       type: 'line',
       data: {
         datasets: [
-          { label: `Hybrid Ensemble (Brier ${ens.brier_score})`, data: ens.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0f766e', backgroundColor: '#0f766e', tension: 0.2, pointRadius: 4 },
-          { label: `Baseline SVM (Brier ${svm.brier_score})`, data: svm.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.2, pointRadius: 3 },
-          { label: 'Perfect Calibration', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 },
+          { label: `New Ensemble (Brier ${ens.brier_score})`, data: ens.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0f766e', backgroundColor: '#0f766e', tension: 0.2, pointRadius: 4 },
+          { label: `Old SVM (Brier ${svm.brier_score})`, data: svm.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.2, pointRadius: 3 },
+          { label: 'Perfect Honesty', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 },
         ],
       },
-      options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Mean Predicted Risk' } }, y: { min: 0, max: 1, title: { display: true, text: 'Observed Positive Rate' } } } },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'AI Predicted Risk' } }, y: { min: 0, max: 1, title: { display: true, text: 'Actual Positive Rate' } } } },
     });
   }
 
-  if (charts.dca) charts.dca.destroy();
-  const dcaEl = document.getElementById('chart-val-decision');
-  const dca = benchmarksData.decision_curve;
-  if (dcaEl && dca) {
-    charts.dca = new Chart(dcaEl, {
-      type: 'line',
-      data: {
-        labels: dca.thresholds,
-        datasets: [
-          { label: 'Hybrid Ensemble', data: dca.models['Hybrid Ensemble'], borderColor: '#0f766e', borderWidth: 2.5, tension: 0.2 },
-          { label: 'Baseline SVM', data: dca.models['Baseline SVM'], borderColor: '#0284c7', tension: 0.2 },
-          { label: 'Treat All', data: dca.treat_all, borderColor: '#f59e0b', borderDash: [5, 3], tension: 0.1, pointRadius: 0 },
-          { label: 'Treat None', data: dca.treat_none, borderColor: '#94a3b8', borderDash: [2, 2], pointRadius: 0 },
-        ],
-      },
-      options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: -0.1, max: 0.55 } } },
-    });
-  }
+  drawHeartDecisionChart();
 
   const perm = benchmarksData.ensemble_permutation_importance || benchmarksData.svm_permutation_importance || [];
   if (charts.perm) charts.perm.destroy();
   charts.perm = new Chart(document.getElementById('chart-svm-perm'), {
-    type: 'bar', data: { labels: perm.map(p => p.feature), datasets: [{ label: 'AUC / Acc Importance', data: perm.map(p => +(p.importance_mean * 100).toFixed(2)), backgroundColor: '#0f766e', borderRadius: 4 }] },
-    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+    type: 'bar', data: { labels: perm.map(p => p.feature), datasets: [{ label: 'Importance %', data: perm.map(p => +(p.importance_mean * 100).toFixed(2)), backgroundColor: '#0f766e', borderRadius: 4 }] },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      onClick: (_, elements) => {
+        if (!elements?.length) return;
+        const feat = perm[elements[0].index]?.feature;
+        const box = document.getElementById('perm-click-explainer');
+        if (box && feat) box.innerHTML = FEATURE_PLAIN_HELP[feat] || `<strong>${escapeHtml(feat)}:</strong> Key signal ranked across permutation trials.`;
+      },
+    },
   });
   const coefs = Object.entries(benchmarksData.lr_coefficients || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   if (charts.lrCoefs) charts.lrCoefs.destroy();
@@ -840,4 +950,102 @@ function showToast(msg) {
   let toast = document.getElementById('toast-box');
   if (!toast) { toast = document.createElement('div'); toast.id = 'toast-box'; toast.className = 'fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl transition-opacity duration-200'; document.body.appendChild(toast); }
   toast.textContent = msg; toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+}
+
+/* ---------------- Moveable / Draggable Chatbot Engine ---------------- */
+function initDraggableChatbot(drawerId, handleId, fabId, storageKey) {
+  const drawer = document.getElementById(drawerId);
+  const handle = document.getElementById(handleId);
+  const fab = document.getElementById(fabId);
+  if (!drawer || !handle) return;
+
+  const clampDrawer = (left, top) => {
+    const w = drawer.offsetWidth || 400;
+    const h = drawer.offsetHeight || 520;
+    return {
+      left: Math.max(8, Math.min(window.innerWidth - w - 8, left)),
+      top: Math.max(8, Math.min(window.innerHeight - h - 8, top)),
+    };
+  };
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    if (saved && typeof saved.left === 'number' && typeof saved.top === 'number') {
+      const pos = clampDrawer(saved.left, saved.top);
+      drawer.style.left = `${pos.left}px`;
+      drawer.style.top = `${pos.top}px`;
+      drawer.style.right = 'auto';
+      drawer.style.bottom = 'auto';
+    }
+  } catch { /* ignore */ }
+
+  let dragState = null;
+  handle.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const rect = drawer.getBoundingClientRect();
+    drawer.classList.add('dragging');
+    dragState = { startX: e.clientX, startY: e.clientY, origLeft: rect.left, origTop: rect.top };
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!dragState) return;
+    const pos = clampDrawer(dragState.origLeft + (e.clientX - dragState.startX), dragState.origTop + (e.clientY - dragState.startY));
+    drawer.style.left = `${pos.left}px`;
+    drawer.style.top = `${pos.top}px`;
+    drawer.style.right = 'auto';
+    drawer.style.bottom = 'auto';
+  });
+  const endDrawerDrag = () => {
+    if (!dragState) return;
+    dragState = null;
+    drawer.classList.remove('dragging');
+    const r = drawer.getBoundingClientRect();
+    sessionStorage.setItem(storageKey, JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top) }));
+  };
+  handle.addEventListener('pointerup', endDrawerDrag);
+  handle.addEventListener('pointercancel', endDrawerDrag);
+  handle.addEventListener('dblclick', e => {
+    if (e.target.closest('button')) return;
+    drawer.style.left = ''; drawer.style.top = ''; drawer.style.right = ''; drawer.style.bottom = '';
+    sessionStorage.removeItem(storageKey);
+    showToast('Chatbot docked back to bottom-right.');
+  });
+
+  if (fab) {
+    let fabDrag = null;
+    fab.addEventListener('pointerdown', e => {
+      const r = fab.getBoundingClientRect();
+      fabDrag = { startX: e.clientX, startY: e.clientY, origLeft: r.left, origTop: r.top, moved: false };
+      fab.setPointerCapture(e.pointerId);
+    });
+    fab.addEventListener('pointermove', e => {
+      if (!fabDrag) return;
+      const dx = e.clientX - fabDrag.startX;
+      const dy = e.clientY - fabDrag.startY;
+      if (Math.hypot(dx, dy) > 6) {
+        fabDrag.moved = true;
+        fab.classList.add('dragging');
+        const left = Math.max(8, Math.min(window.innerWidth - fab.offsetWidth - 8, fabDrag.origLeft + dx));
+        const top = Math.max(8, Math.min(window.innerHeight - fab.offsetHeight - 8, fabDrag.origTop + dy));
+        fab.style.left = `${left}px`; fab.style.top = `${top}px`; fab.style.right = 'auto'; fab.style.bottom = 'auto';
+      }
+    });
+    const endFab = () => {
+      if (!fabDrag) return;
+      const wasMoved = fabDrag.moved;
+      fabDrag = null;
+      fab.classList.remove('dragging');
+      if (!wasMoved) toggleAgentDrawer();
+    };
+    fab.addEventListener('pointerup', endFab);
+    fab.addEventListener('pointercancel', endFab);
+    fab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleAgentDrawer(); } });
+  }
+
+  window.addEventListener('resize', () => {
+    if (!drawer.style.left) return;
+    const pos = clampDrawer(parseFloat(drawer.style.left), parseFloat(drawer.style.top));
+    drawer.style.left = `${pos.left}px`;
+    drawer.style.top = `${pos.top}px`;
+  });
 }

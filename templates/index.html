@@ -595,26 +595,79 @@
          TAB 2: DATA SCIENTIST & ML RESEARCH LAB
          ========================================================= -->
     <section id="tab-research" class="hidden space-y-6">
+      <!-- Plain-English Pipeline Story & Live Patient X-Ray -->
+      <div class="soft-panel p-6 rounded-2xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-full bg-teal-100 text-teal-800">How Our AI Works</span>
+              <span class="text-[11px] font-semibold text-emerald-700 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> All 8 ML Pipelines Live</span>
+            </div>
+            <h2 class="text-lg font-extrabold text-slate-900 mt-1">How CardioInsight Turns Health Readings Into a Prediction</h2>
+            <p class="text-xs text-slate-500">Click any step below to understand the logic in everyday English — no PhD jargon needed.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="runLabSample('healthy')" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition">Try Healthy (41y)</button>
+            <button type="button" onclick="runLabSample('moderate')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition">Try Borderline (54y)</button>
+            <button type="button" onclick="runLabSample('high')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold transition">Try High-Risk (61y)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="heart-story-steps">
+          <button type="button" onclick="selectHeartStoryStep(1)" id="hstep-1" class="soft-card p-3.5 rounded-xl text-left border-2 border-teal-600 bg-teal-50/40">
+            <div class="text-[10px] font-mono font-bold text-teal-800 uppercase">Step 1 · Clean Data</div>
+            <div class="text-xs font-extrabold text-slate-900 mt-0.5">Fix Fake Zero Labs</div>
+            <div class="text-[11px] text-slate-600 mt-1">Replaces 172 missing &ldquo;0&rdquo; cholesterol rows with safe cohort averages + a Missing Flag.</div>
+          </button>
+          <button type="button" onclick="selectHeartStoryStep(2)" id="hstep-2" class="soft-card p-3.5 rounded-xl text-left">
+            <div class="text-[10px] font-mono font-bold text-sky-800 uppercase">Step 2 · Feature Math</div>
+            <div class="text-xs font-extrabold text-slate-900 mt-0.5">Build 8 Cardiac Ratios</div>
+            <div class="text-[11px] text-slate-600 mt-1">Combines BP &times; Heart Rate (workload) and Age vs Peak HR (fitness reserve).</div>
+          </button>
+          <button type="button" onclick="selectHeartStoryStep(3)" id="hstep-3" class="soft-card p-3.5 rounded-xl text-left">
+            <div class="text-[10px] font-mono font-bold text-amber-700 uppercase">Step 3 · Fair Scaling</div>
+            <div class="text-xs font-extrabold text-slate-900 mt-0.5">Yeo-Johnson Rescale</div>
+            <div class="text-[11px] text-slate-600 mt-1">Puts Cholesterol (~240) and ECG shift (~1.5) on one fair scale so big numbers don&rsquo;t dominate.</div>
+          </button>
+          <button type="button" onclick="selectHeartStoryStep(4)" id="hstep-4" class="soft-card p-3.5 rounded-xl text-left">
+            <div class="text-[10px] font-mono font-bold text-emerald-700 uppercase">Step 4 · Team Vote</div>
+            <div class="text-xs font-extrabold text-slate-900 mt-0.5">3-Model Ensemble (90.2%)</div>
+            <div class="text-[11px] text-slate-600 mt-1">SVM + Logistic Regression + Gradient Boosting combine votes into one calibrated risk %.</div>
+          </button>
+        </div>
+
+        <div id="heart-story-detail" class="p-4 rounded-xl bg-teal-50/60 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-800">
+          <div>
+            <strong class="text-teal-900">Why Step 1 Matters:</strong> In the raw UCI file, 172 patients have Cholesterol logged as <code>0</code> because no lab test was recorded. Naive AI treats &ldquo;0&rdquo; as ultra-low cholesterol; we replace <code>0</code> inside each CV fold and keep a <code>Missing_Cholesterol</code> clue flag!
+          </div>
+          <button type="button" onclick="askAgentTopic('Explain in simple everyday words how CardioInsight predicts heart risk step by step')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold hover:bg-teal-50">Ask AI Tutor</button>
+        </div>
+
+        <div id="heart-live-xray" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+          Click any preset button above (or change patient readings) to watch Steps 1 &rarr; 2 &rarr; 3 &rarr; 4 compute live!
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Variant B Champion</span>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Top Test Model (Variant B)</span>
           <div class="text-xl font-extrabold text-teal-800 mt-1">Hybrid Ensemble</div>
-          <div class="text-xs text-slate-500 mt-0.5">90.22% Test · 0.9446 AUC · Brier 0.081</div>
+          <div class="text-xs text-slate-500 mt-0.5">90.22% Correct · 0.9446 ROC-AUC</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">CV AUC Winner</span>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Most Trustworthy Scores</span>
           <div class="text-xl font-extrabold text-sky-800 mt-1">Calibrated ExtraTrees</div>
-          <div class="text-xs text-slate-500 mt-0.5">0.9330 CV AUC · ECE 0.0518</div>
+          <div class="text-xs text-slate-500 mt-0.5">0.9330 CV AUC · Low Error (0.0518)</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Scaling Winner (SVM CV)</span>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Best Rescaling Method</span>
           <div class="text-xl font-extrabold text-amber-700 mt-1">Yeo-Johnson Power</div>
-          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">86.38% CV · +2.17% Test vs Std</div>
+          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">+2.17% Test Gain vs Standard</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Bootstrap Brier Win Rate</span>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Reliability Gain (Bootstrap)</span>
           <div class="text-xl font-extrabold text-emerald-700 mt-1" id="kpi-boot-win">95.6% Confidence</div>
-          <div class="text-xs text-slate-500 mt-0.5">1,000 paired bootstrap resamples</div>
+          <div class="text-xs text-slate-500 mt-0.5">Beats baseline in 956 / 1,000 trials</div>
         </div>
       </div>
 
@@ -623,30 +676,30 @@
         <div class="lg:col-span-7 soft-panel p-6 rounded-2xl space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-extrabold text-slate-900">Statistical A/B Hypothesis Suite (Held-Out n=184)</h2>
-              <p class="text-xs text-slate-500">Paired McNemar significance + 1,000-resample Bootstrap 95% Confidence Intervals.</p>
+              <h2 class="text-base font-extrabold text-slate-900">Before vs After Upgrade Proof (A/B Test on 184 Unseen Patients)</h2>
+              <p class="text-xs text-slate-500">Checks whether our upgraded v3.0 models genuinely beat the older 11-feature baseline.</p>
             </div>
             <select id="ab-pair-select" onchange="renderAbStatsPanel()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800">
-              <option value="control_vs_ensemble">Control SVM vs Hybrid Ensemble</option>
-              <option value="control_vs_engineered_svm">Control SVM vs Engineered SVM</option>
-              <option value="baseline_svm_vs_lr">Control SVM vs Baseline LogReg</option>
+              <option value="control_vs_ensemble">Old SVM vs New Ensemble (+3.26%)</option>
+              <option value="control_vs_engineered_svm">Old SVM vs Engineered SVM (+2.17%)</option>
+              <option value="baseline_svm_vs_lr">Old SVM vs Baseline LogReg</option>
             </select>
           </div>
           <div id="ab-stats-panel" class="space-y-3">
-            <div class="text-xs text-slate-400">Loading statistical hypothesis metrics...</div>
+            <div class="text-xs text-slate-400">Loading A/B comparison metrics...</div>
           </div>
         </div>
 
         <div class="lg:col-span-5 soft-panel p-6 rounded-2xl space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-base font-extrabold text-slate-900">Live Patient A/B Arena</h2>
-              <p class="text-xs text-slate-500">Run Control vs Champion side-by-side on the active patient.</p>
+              <h2 class="text-base font-extrabold text-slate-900">Live Side-by-Side Patient Test</h2>
+              <p class="text-xs text-slate-500">Run Old Baseline vs New Ensemble on the active patient right now.</p>
             </div>
             <button onclick="runAbArena()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm">Run Live A/B</button>
           </div>
           <div id="live-ab-arena" class="space-y-2.5 text-xs text-slate-500">
-            Click <strong>Run Live A/B</strong> to compare Control (11 Raw Feats) against Variant B (19 Engineered Feats Ensemble) on screen.
+            Click <strong>Run Live A/B</strong> or any preset above to compare Old Baseline vs New Ensemble side-by-side.
           </div>
         </div>
       </div>
@@ -655,8 +708,8 @@
       <div class="soft-panel p-6 rounded-2xl space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-extrabold text-slate-900">Clinical Decision Threshold Tradeoff Simulator (Held-Out n=184)</h2>
-            <p class="text-xs text-slate-500">Tune probability cutoff live to inspect Sensitivity, Specificity, and Vickers Clinical Net Benefit.</p>
+            <h2 class="text-base font-extrabold text-slate-900">Safety Alarm Cutoff Slider (Interactive Held-Out Simulation · n=184)</h2>
+            <p class="text-xs text-slate-500">Slide left for a strict early warning alarm (fewer missed cases) or right to avoid false alarms — watches the Decision Curve marker move live!</p>
           </div>
           <div class="flex items-center gap-3">
             <select id="thresh-model" onchange="updateThresholdSim()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
@@ -666,49 +719,91 @@
               <option value="svm">Control SVM (86.96%)</option>
             </select>
             <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-              <span class="text-xs font-bold text-slate-700">Threshold:</span>
+              <span class="text-xs font-bold text-slate-700">Cutoff:</span>
               <input type="range" id="thresh-slider" min="0.10" max="0.90" step="0.05" value="0.50" oninput="updateThresholdSim()" class="w-28" />
               <span id="thresh-val" class="font-mono text-xs font-bold text-teal-800">0.50</span>
             </div>
           </div>
         </div>
 
+        <div id="th-plain-summary" class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 text-xs text-sky-950 font-medium">
+          Adjust the slider to see how changing the alarm threshold impacts real patient screening.
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-7 gap-3">
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">Accuracy</div><div id="th-acc" class="text-lg font-extrabold text-slate-900">--%</div></div>
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-teal-700">Sensitivity</div><div id="th-sens" class="text-lg font-extrabold text-teal-700">--%</div></div>
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-sky-700">Specificity</div><div id="th-spec" class="text-lg font-extrabold text-sky-700">--%</div></div>
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">F1-Score</div><div id="th-f1" class="text-lg font-extrabold text-slate-900">--%</div></div>
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-emerald-700">TP / TN</div><div id="th-tptn" class="text-sm font-mono font-bold text-emerald-700 mt-1">-- / --</div></div>
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-rose-600">FP / FN</div><div id="th-fpfn" class="text-sm font-mono font-bold text-rose-600 mt-1">-- / --</div></div>
-          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-indigo-700">Net Benefit</div><div id="th-nb" class="text-sm font-mono font-bold text-indigo-800 mt-1">--</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">Overall Right</div><div id="th-acc" class="text-lg font-extrabold text-slate-900">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-teal-700">Cases Caught</div><div id="th-sens" class="text-lg font-extrabold text-teal-700">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-sky-700">Healthy Cleared</div><div id="th-spec" class="text-lg font-extrabold text-sky-700">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-slate-500">F1 Balance</div><div id="th-f1" class="text-lg font-extrabold text-slate-900">--%</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-emerald-700">Caught / Cleared</div><div id="th-tptn" class="text-sm font-mono font-bold text-emerald-700 mt-1">-- / --</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-rose-600">False Alarm / Missed</div><div id="th-fpfn" class="text-sm font-mono font-bold text-rose-600 mt-1">-- / --</div></div>
+          <div class="soft-card p-3 rounded-xl text-center"><div class="text-[10px] font-mono text-indigo-700">Clinical Value</div><div id="th-nb" class="text-sm font-mono font-bold text-indigo-800 mt-1">--</div></div>
         </div>
       </div>
 
-      <!-- Research Charts: Fold Stability, ROC, Calibration, Decision Curve, Importances -->
+      <!-- Interactive Research Charts with Plain-English Explanations & Toggles -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">5-Fold CV Accuracy Stability Across Challengers</h3>
-          <div class="h-64"><canvas id="chart-val-folds"></canvas></div>
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">1. Consistency Test Across 5 Unseen Data Splits</h3>
+            <div class="flex gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
+              <button type="button" onclick="setHeartFoldsFilter('top')" id="hfold-btn-top" class="px-2 py-1 rounded bg-white text-teal-800 shadow-sm">Top 3</button>
+              <button type="button" onclick="setHeartFoldsFilter('all')" id="hfold-btn-all" class="px-2 py-1 rounded text-slate-600">All 6</button>
+            </div>
+          </div>
+          <div class="h-60"><canvas id="chart-val-folds"></canvas></div>
+          <p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+            <strong>Logic:</strong> Instead of testing once, we rotated 5 separate unseen slices (folds). Lines staying tightly around <code>86&ndash;90%</code> prove the AI learned real medical patterns, not memorization.
+          </p>
         </div>
-        <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Held-Out ROC Curves (Control vs Engineered vs Ensemble)</h3>
-          <div class="h-64"><canvas id="chart-val-roc"></canvas></div>
+
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">2. Ranking Power: How Cleanly Models Separate Sick vs Healthy</h3>
+            <div class="flex gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
+              <button type="button" onclick="setHeartRocFilter('ab')" id="hroc-btn-ab" class="px-2 py-1 rounded bg-white text-teal-800 shadow-sm">Old vs New</button>
+              <button type="button" onclick="setHeartRocFilter('all')" id="hroc-btn-all" class="px-2 py-1 rounded text-slate-600">All 4</button>
+            </div>
+          </div>
+          <div class="h-60"><canvas id="chart-val-roc"></canvas></div>
+          <p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+            <strong>Logic (ROC Curve):</strong> Closer to the <strong>top-left corner</strong> = higher sensitivity with fewer false alarms. Hybrid Ensemble hits <strong>0.9446 AUC</strong> (vs <code>0.50</code> random coin flip).
+          </p>
         </div>
-        <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Probability Calibration (10-Bin Reliability Diagram)</h3>
-          <div class="h-64"><canvas id="chart-val-calibration"></canvas></div>
+
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <h3 class="text-sm font-extrabold text-slate-900">3. Honesty Check: Do Predicted % Risks Match Reality?</h3>
+          <div class="h-60"><canvas id="chart-val-calibration"></canvas></div>
+          <p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+            <strong>Logic (Calibration):</strong> Hover any dot! When the AI says <em>&ldquo;80% risk&rdquo;</em>, ideally ~80% of those real patients had heart disease (closer to the diagonal = more trustworthy numbers).
+          </p>
         </div>
-        <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Clinical Decision Curve Analysis (Net Benefit vs Treat-All)</h3>
-          <div class="h-64"><canvas id="chart-val-decision"></canvas></div>
+
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">4. Real-World Usefulness vs Guessing Everyone Is Sick</h3>
+            <span id="dca-active-cutoff" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">Cutoff 0.50</span>
+          </div>
+          <div class="h-60"><canvas id="chart-val-decision"></canvas></div>
+          <p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+            <strong>Logic (Decision Curve):</strong> Move the <strong>Safety Cutoff Slider</strong> above &mdash; the highlighted dot tracks this curve! Staying higher than the orange &ldquo;Treat All&rdquo; line proves using our AI beats blanket referrals.
+          </p>
         </div>
-        <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Global Permutation Importance (Held-Out Accuracy Drop)</h3>
-          <div class="h-64"><canvas id="chart-svm-perm"></canvas></div>
+
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <h3 class="text-sm font-extrabold text-slate-900">5. Which Medical Clues Matter Most? (Click Any Bar)</h3>
+          <div class="h-60"><canvas id="chart-svm-perm"></canvas></div>
+          <div id="perm-click-explainer" class="text-[11px] text-teal-900 bg-teal-50/70 p-2.5 rounded-lg border border-teal-200">
+            <strong>Click any bar</strong> to read in plain English why that body signal affects the AI&rsquo;s decision!
+          </div>
         </div>
-        <div class="soft-panel p-5 rounded-2xl">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Logistic Regression Standardized Log-Odds Coefficients</h3>
-          <div class="h-64"><canvas id="chart-lr-coefs"></canvas></div>
+
+        <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+          <h3 class="text-sm font-extrabold text-slate-900">6. Risk Push Direction (Coral = Raises Risk · Green = Protects)</h3>
+          <div class="h-60"><canvas id="chart-lr-coefs"></canvas></div>
+          <div id="coef-click-explainer" class="text-[11px] text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+            <strong>Logic:</strong> Coral bars (<code>Flat ST Slope</code>, <code>Exercise Angina</code>) push probability UP; green bars (<code>Upsloping Recovery</code>, <code>High MaxHR</code>) pull risk DOWN.
+          </div>
         </div>
       </div>
 
@@ -716,10 +811,10 @@
       <div class="soft-panel p-5 rounded-2xl">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Feature Extraction &amp; Scaling Ablation Study (5-Fold Leakage-Free CV)</h3>
-            <p class="text-xs text-slate-500">Systematic comparison of StandardScaler, RobustScaler (Median/IQR), and Yeo-Johnson PowerTransformer on 11 vs 19 clinical features.</p>
+            <h3 class="text-sm font-extrabold text-slate-900">Feature Extraction &amp; Scaling Experiment Log (Why Every Upgrade Was Kept)</h3>
+            <p class="text-xs text-slate-500">Click any row to highlight how moving from 11 raw columns to 19 engineered ratios + Yeo-Johnson scaling improved CV &amp; Test performance.</p>
           </div>
-          <span class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold">Best SVM Scaler: Yeo-Johnson</span>
+          <span class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold">Winner: Yeo-Johnson Power</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
@@ -734,7 +829,8 @@
       </div>
 
       <div class="soft-panel p-5 rounded-2xl">
-        <h3 class="text-sm font-extrabold text-slate-900 mb-3">Complete Champion &amp; Challenger Cross-Validation Benchmark Matrix</h3>
+        <h3 class="text-sm font-extrabold text-slate-900 mb-1">All 8 Competing Models (Click Any Row to Simulate Its Cutoff Above)</h3>
+        <p class="text-xs text-slate-500 mb-3">Side-by-side scoreboard from cross-validation and the unseen 184-patient holdout test.</p>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-slate-100 text-slate-600 border-b border-slate-200">
@@ -856,21 +952,23 @@
   </main>
 
   <!-- Floating CardioCoach AI Concierge Trigger -->
-  <button onclick="toggleAgentDrawer()" class="fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-xl flex items-center gap-2 transition transform hover:scale-105">
+  <button id="agent-fab-btn" title="Click to open · Drag to move" class="agent-fab fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-grab active:cursor-grabbing" style="touch-action:none;">
+    <i data-lucide="grip-vertical" class="w-3.5 h-3.5 opacity-75"></i>
     <i data-lucide="message-circle-heart" class="w-4 h-4"></i>
     <span>CardioCoach AI</span>
   </button>
 
   <!-- Proactive Pop-Out 1-on-1 CardioCoach AI Concierge Widget -->
   <aside id="agent-drawer" class="agent-drawer closed fixed bottom-20 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[410px] h-[540px] max-h-[78vh] z-50 soft-panel rounded-2xl border border-teal-200 flex flex-col overflow-hidden shadow-2xl">
-    <div class="p-3.5 bg-gradient-to-r from-teal-700 to-sky-700 text-white flex items-center justify-between">
+    <div id="agent-drag-handle" title="Drag header to move chat window · Double-click to reset dock" class="p-3.5 bg-gradient-to-r from-teal-700 to-sky-700 text-white flex items-center justify-between cursor-grab active:cursor-grabbing select-none" style="touch-action:none;">
       <div class="flex items-center gap-2.5">
+        <i data-lucide="grip-vertical" class="w-4 h-4 text-teal-200/80 shrink-0"></i>
         <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
           <i data-lucide="bot" class="w-4 h-4 text-white"></i>
         </div>
         <div>
           <h3 class="text-sm font-bold leading-tight">CardioCoach AI</h3>
-          <p class="text-[10px] text-teal-100">Active Guide · Asks &amp; Helps Fill Vitals</p>
+          <p class="text-[10px] text-teal-100">Drag to Move · Asks &amp; Helps Fill Vitals</p>
         </div>
       </div>
       <div class="flex items-center gap-1">
