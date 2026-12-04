@@ -30,6 +30,7 @@
     }
   },
   "cv_folds": 5,
+  "selection_protocol": "Model selection and scaling ablation performed strictly via 5-fold Stratified Training CV (n=734); held-out test set (n=184) evaluated once after locking champion.",
   "selected_primary_model": "Engineered Calibrated ExtraTrees",
   "selected_primary_key": "eng_et",
   "best_engineered_scaler": "yeo_johnson",
@@ -37,7 +38,8 @@
     {
       "key": "eng_et",
       "model": "Engineered Calibrated ExtraTrees",
-      "tier_badge": "Tree Non-Linear",
+      "tier_badge": "CV-Selected Champion",
+      "selected_by_cv": true,
       "cv_accuracy": 0.861047,
       "cv_accuracy_sd": 0.039297,
       "cv_fold_accuracies": [
@@ -52,6 +54,10 @@
       "cv_recall": 0.891689,
       "cv_roc_auc": 0.932962,
       "test_accuracy": 0.88587,
+      "test_accuracy_wilson_95_ci": [
+        83.18,
+        92.41
+      ],
       "test_f1": 0.899522,
       "test_precision": 0.878505,
       "test_recall": 0.921569,
@@ -431,7 +437,8 @@
     {
       "key": "ensemble",
       "model": "Hybrid Stacked Ensemble (SVM+LR+GB)",
-      "tier_badge": "Variant B Champion",
+      "tier_badge": "Ensemble Challenger",
+      "selected_by_cv": false,
       "cv_accuracy": 0.859706,
       "cv_accuracy_sd": 0.036044,
       "cv_fold_accuracies": [
@@ -446,6 +453,10 @@
       "cv_recall": 0.899067,
       "cv_roc_auc": 0.93101,
       "test_accuracy": 0.902174,
+      "test_accuracy_wilson_95_ci": [
+        85.07,
+        93.72
+      ],
       "test_f1": 0.913462,
       "test_precision": 0.896226,
       "test_recall": 0.931373,
@@ -801,7 +812,8 @@
     {
       "key": "eng_lr",
       "model": "Engineered LR (PowerTransformer (Yeo-Johnson))",
-      "tier_badge": "Interpretable v3",
+      "tier_badge": "Interpretable Linear",
+      "selected_by_cv": false,
       "cv_accuracy": 0.855624,
       "cv_accuracy_sd": 0.031297,
       "cv_fold_accuracies": [
@@ -816,6 +828,10 @@
       "cv_recall": 0.881843,
       "cv_roc_auc": 0.92647,
       "test_accuracy": 0.88587,
+      "test_accuracy_wilson_95_ci": [
+        83.18,
+        92.41
+      ],
       "test_f1": 0.898551,
       "test_precision": 0.885714,
       "test_recall": 0.911765,
@@ -1196,6 +1212,7 @@
       "key": "eng_svm",
       "model": "Engineered SVM (PowerTransformer (Yeo-Johnson))",
       "tier_badge": "Challenger v3",
+      "selected_by_cv": false,
       "cv_accuracy": 0.863778,
       "cv_accuracy_sd": 0.040305,
       "cv_fold_accuracies": [
@@ -1210,6 +1227,10 @@
       "cv_recall": 0.906444,
       "cv_roc_auc": 0.924198,
       "test_accuracy": 0.891304,
+      "test_accuracy_wilson_95_ci": [
+        83.81,
+        92.85
+      ],
       "test_f1": 0.903846,
       "test_precision": 0.886792,
       "test_recall": 0.921569,
@@ -1590,6 +1611,7 @@
       "key": "logistic",
       "model": "Logistic Regression (Baseline)",
       "tier_badge": "Linear Baseline",
+      "selected_by_cv": false,
       "cv_accuracy": 0.851533,
       "cv_accuracy_sd": 0.032178,
       "cv_fold_accuracies": [
@@ -1604,6 +1626,10 @@
       "cv_recall": 0.874466,
       "cv_roc_auc": 0.922099,
       "test_accuracy": 0.88587,
+      "test_accuracy_wilson_95_ci": [
+        83.18,
+        92.41
+      ],
       "test_f1": 0.898551,
       "test_precision": 0.885714,
       "test_recall": 0.911765,
@@ -1992,6 +2018,7 @@
       "key": "gnb",
       "model": "Gaussian NB (Baseline)",
       "tier_badge": "Probabilistic Baseline",
+      "selected_by_cv": false,
       "cv_accuracy": 0.840658,
       "cv_accuracy_sd": 0.04146,
       "cv_fold_accuracies": [
@@ -2006,6 +2033,10 @@
       "cv_recall": 0.857242,
       "cv_roc_auc": 0.915052,
       "test_accuracy": 0.875,
+      "test_accuracy_wilson_95_ci": [
+        81.94,
+        91.52
+      ],
       "test_f1": 0.884422,
       "test_precision": 0.907216,
       "test_recall": 0.862745,
@@ -2372,6 +2403,7 @@
       "key": "svm",
       "model": "SVM (Baseline 11 Feats)",
       "tier_badge": "Control Baseline",
+      "selected_by_cv": false,
       "cv_accuracy": 0.859715,
       "cv_accuracy_sd": 0.043686,
       "cv_fold_accuracies": [
@@ -2386,6 +2418,10 @@
       "cv_recall": 0.904065,
       "cv_roc_auc": 0.914512,
       "test_accuracy": 0.869565,
+      "test_accuracy_wilson_95_ci": [
+        81.33,
+        91.08
+      ],
       "test_f1": 0.884615,
       "test_precision": 0.867925,
       "test_recall": 0.901961,
@@ -2782,6 +2818,7 @@
       "key": "knn",
       "model": "KNN (Baseline 11 Feats)",
       "tier_badge": "Distance Baseline",
+      "selected_by_cv": false,
       "cv_accuracy": 0.84199,
       "cv_accuracy_sd": 0.031607,
       "cv_fold_accuracies": [
@@ -2796,6 +2833,10 @@
       "cv_recall": 0.886721,
       "cv_roc_auc": 0.886517,
       "test_accuracy": 0.836957,
+      "test_accuracy_wilson_95_ci": [
+        77.68,
+        88.33
+      ],
       "test_f1": 0.854369,
       "test_precision": 0.846154,
       "test_recall": 0.862745,
@@ -2920,9 +2961,7 @@
       "scaler_key": "standard",
       "estimator": "Logistic Regression",
       "cv_accuracy": 85.43,
-      "cv_roc_auc": 0.9274,
-      "test_accuracy": 89.67,
-      "test_roc_auc": 0.933
+      "cv_roc_auc": 0.9274
     },
     {
       "feature_set": "Engineered 19 Feats",
@@ -2930,9 +2969,7 @@
       "scaler_key": "robust",
       "estimator": "Logistic Regression",
       "cv_accuracy": 85.83,
-      "cv_roc_auc": 0.927,
-      "test_accuracy": 90.22,
-      "test_roc_auc": 0.9352
+      "cv_roc_auc": 0.927
     },
     {
       "feature_set": "Engineered 19 Feats",
@@ -2940,9 +2977,7 @@
       "scaler_key": "yeo_johnson",
       "estimator": "Logistic Regression",
       "cv_accuracy": 85.56,
-      "cv_roc_auc": 0.9265,
-      "test_accuracy": 88.59,
-      "test_roc_auc": 0.9322
+      "cv_roc_auc": 0.9265
     },
     {
       "feature_set": "Engineered 19 Feats",
@@ -2950,9 +2985,7 @@
       "scaler_key": "yeo_johnson",
       "estimator": "SVM (RBF)",
       "cv_accuracy": 86.38,
-      "cv_roc_auc": 0.9242,
-      "test_accuracy": 89.13,
-      "test_roc_auc": 0.9425
+      "cv_roc_auc": 0.9242
     },
     {
       "feature_set": "Raw 11 Feats",
@@ -2960,9 +2993,7 @@
       "scaler_key": "robust",
       "estimator": "Logistic Regression",
       "cv_accuracy": 85.15,
-      "cv_roc_auc": 0.9223,
-      "test_accuracy": 89.13,
-      "test_roc_auc": 0.9344
+      "cv_roc_auc": 0.9223
     },
     {
       "feature_set": "Raw 11 Feats",
@@ -2970,9 +3001,7 @@
       "scaler_key": "standard",
       "estimator": "Logistic Regression",
       "cv_accuracy": 85.15,
-      "cv_roc_auc": 0.9221,
-      "test_accuracy": 88.59,
-      "test_roc_auc": 0.9338
+      "cv_roc_auc": 0.9221
     },
     {
       "feature_set": "Raw 11 Feats",
@@ -2980,9 +3009,7 @@
       "scaler_key": "yeo_johnson",
       "estimator": "Logistic Regression",
       "cv_accuracy": 84.74,
-      "cv_roc_auc": 0.9214,
-      "test_accuracy": 89.67,
-      "test_roc_auc": 0.9322
+      "cv_roc_auc": 0.9214
     },
     {
       "feature_set": "Engineered 19 Feats",
@@ -2990,9 +3017,7 @@
       "scaler_key": "robust",
       "estimator": "SVM (RBF)",
       "cv_accuracy": 85.56,
-      "cv_roc_auc": 0.9187,
-      "test_accuracy": 88.04,
-      "test_roc_auc": 0.9409
+      "cv_roc_auc": 0.9187
     },
     {
       "feature_set": "Engineered 19 Feats",
@@ -3000,9 +3025,7 @@
       "scaler_key": "standard",
       "estimator": "SVM (RBF)",
       "cv_accuracy": 85.29,
-      "cv_roc_auc": 0.9171,
-      "test_accuracy": 88.59,
-      "test_roc_auc": 0.9448
+      "cv_roc_auc": 0.9171
     },
     {
       "feature_set": "Raw 11 Feats",
@@ -3010,9 +3033,7 @@
       "scaler_key": "robust",
       "estimator": "SVM (RBF)",
       "cv_accuracy": 85.7,
-      "cv_roc_auc": 0.9162,
-      "test_accuracy": 85.87,
-      "test_roc_auc": 0.9378
+      "cv_roc_auc": 0.9162
     },
     {
       "feature_set": "Raw 11 Feats",
@@ -3020,9 +3041,7 @@
       "scaler_key": "standard",
       "estimator": "SVM (RBF)",
       "cv_accuracy": 85.97,
-      "cv_roc_auc": 0.9145,
-      "test_accuracy": 86.96,
-      "test_roc_auc": 0.9375
+      "cv_roc_auc": 0.9145
     },
     {
       "feature_set": "Raw 11 Feats",
@@ -3030,12 +3049,89 @@
       "scaler_key": "yeo_johnson",
       "estimator": "SVM (RBF)",
       "cv_accuracy": 86.11,
-      "cv_roc_auc": 0.9142,
-      "test_accuracy": 86.41,
-      "test_roc_auc": 0.9346
+      "cv_roc_auc": 0.9142
     }
   ],
   "ab_tests": {
+    "control_vs_cv_champion": {
+      "control_key": "svm",
+      "control_name": "SVM (Baseline 11 Feats)",
+      "variant_key": "eng_et",
+      "variant_name": "Engineered Calibrated ExtraTrees (Selected by 5-Fold CV)",
+      "mcnemar": {
+        "method": "exact_binomial",
+        "contingency": {
+          "both_correct": 156,
+          "control_only_correct": 4,
+          "variant_only_correct": 7,
+          "both_wrong": 17
+        },
+        "discordant_pairs": 11,
+        "net_wins_for_variant": 3,
+        "statistic": 0.3636,
+        "p_value": 0.54883,
+        "significant_alpha_05": false
+      },
+      "bootstrap": {
+        "n_bootstrap": 1000,
+        "accuracy_control_pct": {
+          "mean": 86.913,
+          "ci_low": 81.522,
+          "ci_high": 91.848,
+          "median": 86.957
+        },
+        "accuracy_variant_pct": {
+          "mean": 88.492,
+          "ci_low": 83.696,
+          "ci_high": 92.935,
+          "median": 88.587
+        },
+        "accuracy_delta_pct": {
+          "mean": 1.579,
+          "ci_low": -1.63,
+          "ci_high": 5.435,
+          "median": 1.63
+        },
+        "roc_auc_control": {
+          "mean": 0.9373,
+          "ci_low": 0.8953,
+          "ci_high": 0.9682,
+          "median": 0.9379
+        },
+        "roc_auc_variant": {
+          "mean": 0.9323,
+          "ci_low": 0.89,
+          "ci_high": 0.9662,
+          "median": 0.9343
+        },
+        "roc_auc_delta": {
+          "mean": -0.0049,
+          "ci_low": -0.0256,
+          "ci_high": 0.0148,
+          "median": -0.0049
+        },
+        "brier_control": {
+          "mean": 0.0961,
+          "ci_low": 0.0719,
+          "ci_high": 0.1252,
+          "median": 0.096
+        },
+        "brier_variant": {
+          "mean": 0.0953,
+          "ci_low": 0.0685,
+          "ci_high": 0.1257,
+          "median": 0.0943
+        },
+        "brier_delta": {
+          "mean": -0.0008,
+          "ci_low": -0.0164,
+          "ci_high": 0.0142,
+          "median": -0.001
+        },
+        "prob_variant_beats_control_auc": 31.1,
+        "prob_variant_beats_control_brier": 54.6
+      }
+    },
     "control_vs_ensemble": {
       "control_key": "svm",
       "control_name": "SVM (Baseline 11 Feats)",
@@ -3333,6 +3429,25 @@
       0.0
     ],
     "models": {
+      "CV Champion (ExtraTrees)": [
+        0.5326,
+        0.5199,
+        0.5048,
+        0.4959,
+        0.4855,
+        0.4635,
+        0.4603,
+        0.4457,
+        0.4506,
+        0.4402,
+        0.4312,
+        0.4185,
+        0.3874,
+        0.3678,
+        0.3261,
+        0.3043,
+        0.1884
+      ],
       "Baseline SVM": [
         0.5292,
         0.5175,
@@ -4168,6 +4283,192 @@
       0.72344,
       0.94084,
       0.75218
+    ],
+    "eng_et_probs": [
+      0.9518,
+      0.13238,
+      0.93366,
+      0.62841,
+      0.41881,
+      0.32931,
+      0.05555,
+      0.80449,
+      0.06113,
+      0.95001,
+      0.67665,
+      0.04346,
+      0.05211,
+      0.04742,
+      0.04776,
+      0.95176,
+      0.04537,
+      0.83276,
+      0.0539,
+      0.63813,
+      0.3305,
+      0.79585,
+      0.14953,
+      0.0454,
+      0.65638,
+      0.95421,
+      0.03835,
+      0.93613,
+      0.95578,
+      0.03717,
+      0.42013,
+      0.73632,
+      0.04866,
+      0.03804,
+      0.88905,
+      0.87892,
+      0.92443,
+      0.93215,
+      0.04087,
+      0.938,
+      0.95529,
+      0.28866,
+      0.93137,
+      0.04884,
+      0.76196,
+      0.93628,
+      0.94601,
+      0.78734,
+      0.93948,
+      0.63534,
+      0.92826,
+      0.12419,
+      0.038,
+      0.30094,
+      0.57378,
+      0.45521,
+      0.88254,
+      0.04151,
+      0.43821,
+      0.05506,
+      0.0459,
+      0.75211,
+      0.07856,
+      0.81488,
+      0.04969,
+      0.47287,
+      0.91162,
+      0.81131,
+      0.09707,
+      0.06626,
+      0.04037,
+      0.93481,
+      0.41526,
+      0.93399,
+      0.0486,
+      0.90754,
+      0.94565,
+      0.89784,
+      0.90726,
+      0.90722,
+      0.85014,
+      0.94963,
+      0.83608,
+      0.55199,
+      0.9358,
+      0.03796,
+      0.81225,
+      0.94771,
+      0.12574,
+      0.93215,
+      0.65551,
+      0.91361,
+      0.14817,
+      0.48426,
+      0.8718,
+      0.95184,
+      0.88008,
+      0.95416,
+      0.34774,
+      0.8899,
+      0.95636,
+      0.60226,
+      0.64208,
+      0.03737,
+      0.93359,
+      0.8412,
+      0.73655,
+      0.11302,
+      0.06488,
+      0.9368,
+      0.76449,
+      0.18385,
+      0.14726,
+      0.90216,
+      0.94186,
+      0.29631,
+      0.70047,
+      0.12015,
+      0.94492,
+      0.94966,
+      0.0418,
+      0.47312,
+      0.55567,
+      0.09885,
+      0.0557,
+      0.94251,
+      0.1012,
+      0.82485,
+      0.84294,
+      0.05343,
+      0.13462,
+      0.04225,
+      0.68985,
+      0.06061,
+      0.84992,
+      0.94217,
+      0.9165,
+      0.18449,
+      0.0801,
+      0.77559,
+      0.85148,
+      0.94183,
+      0.05888,
+      0.85669,
+      0.94882,
+      0.78322,
+      0.20303,
+      0.51535,
+      0.80349,
+      0.58493,
+      0.95313,
+      0.13867,
+      0.9323,
+      0.0422,
+      0.94392,
+      0.95655,
+      0.11623,
+      0.03917,
+      0.95132,
+      0.92211,
+      0.45169,
+      0.82767,
+      0.05329,
+      0.40293,
+      0.89701,
+      0.03904,
+      0.9124,
+      0.93952,
+      0.05478,
+      0.94968,
+      0.9132,
+      0.29606,
+      0.90411,
+      0.66638,
+      0.9325,
+      0.65047,
+      0.04,
+      0.0854,
+      0.04596,
+      0.06141,
+      0.94026,
+      0.81034,
+      0.87878,
+      0.87238
     ],
     "eng_svm_probs": [
       0.96264,

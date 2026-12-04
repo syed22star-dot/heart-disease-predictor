@@ -55,8 +55,8 @@ def health():
         "llm_agent": {
             "configured": env_gemini or env_openai,
             "autonomous_tools": True,
-            "default_gemini_model": os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen"),
-            "fallback_models": os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-3.8-flash"),
+            "default_gemini_model": os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+            "fallback_models": os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.1-flash-lite,gemini-3.5-flash,gemini-flash-lite-latest"),
         },
         "uptime_seconds": round(time.time() - APP_START_TIME, 1),
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -169,6 +169,20 @@ def action_plan():
 @app.route("/api/sample", methods=["GET"])
 def get_sample():
     return jsonify(ml_service.get_samples(limit=request.args.get("limit", 918)))
+
+
+@app.route("/api/feedback", methods=["POST"])
+def submit_feedback():
+    try:
+        data = request.get_json(silent=True) or {}
+        return jsonify(ml_service.save_feedback(data))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/feedback/summary", methods=["GET"])
+def feedback_summary():
+    return jsonify(ml_service.get_feedback_summary())
 
 
 @app.route("/api/agent/chat", methods=["POST"])

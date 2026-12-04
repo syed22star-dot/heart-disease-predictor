@@ -112,8 +112,20 @@ def build_engineered_pipeline(estimator, scaler_kind="yeo_johnson"):
     )
 
 
-def run_scaling_ablation(Xtr, ytr, Xte, yte, cv):
-    """Compare StandardScaler, RobustScaler, and Yeo-Johnson PowerTransformer on raw vs engineered features."""
+def wilson_95_ci(k: int, n: int) -> list[float]:
+    """95% Wilson score confidence interval (%) for held-out accuracy on small sample n."""
+    if n <= 0:
+        return [0.0, 100.0]
+    z = 1.95996
+    p = k / n
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n)) / denom
+    return [round(max(0.0, center - half) * 100.0, 2), round(min(1.0, center + half) * 100.0, 2)]
+
+
+def run_scaling_ablation(Xtr, ytr, cv):
+    """Compare StandardScaler, RobustScaler, and Yeo-Johnson strictly on 5-Fold Training CV (zero test-set peeking)."""
     rows = []
     configs = [
         ("Raw 11 Feats", False, "standard", "StandardScaler (Z-score)"),
@@ -141,9 +153,6 @@ def run_scaling_ablation(Xtr, ytr, Xte, yte, cv):
                 scoring={"accuracy": "accuracy", "roc_auc": "roc_auc"},
                 error_score="raise",
             )
-            pipe.fit(Xtr, ytr)
-            test_prob = pipe.predict_proba(Xte)[:, 1]
-            test_pred = (test_prob >= 0.5).astype(int)
             rows.append(
                 {
                     "feature_set": feat_set,
@@ -152,8 +161,6 @@ def run_scaling_ablation(Xtr, ytr, Xte, yte, cv):
                     "estimator": model_name,
                     "cv_accuracy": round(float(scores["test_accuracy"].mean() * 100.0), 2),
                     "cv_roc_auc": round(float(scores["test_roc_auc"].mean()), 4),
-                    "test_accuracy": round(float(accuracy_score(yte, test_pred) * 100.0), 2),
-                    "test_roc_auc": round(float(roc_auc_score(yte, test_prob)), 4),
                 }
             )
     rows.sort(key=lambda r: (r["cv_roc_auc"], r["cv_accuracy"]), reverse=True)
@@ -178,8 +185,8 @@ def main():
     Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=SEED, stratify=y)
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
 
-    # 1. Scaling & Feature Extraction Ablation
-    scaling_ablation = run_scaling_ablation(Xtr, ytr, Xte, yte, cv)
+    # 1. Scaling & Feature Extraction Ablation (strictly via Training CV)
+    scaling_ablation = run_scaling_ablation(Xtr, ytr, cv)
     best_eng_svm_row = next(r for r in scaling_ablation if r["feature_set"] == "Engineered 19 Feats" and "SVM" in r["estimator"])
     best_scaler_kind = best_eng_svm_row["scaler_key"]
     print(f"Best engineered scaler from 5-fold CV: {best_eng_svm_row['scaler']} ({best_eng_svm_row['cv_accuracy']}% CV, AUC {best_eng_svm_row['cv_roc_auc']})")
@@ -198,9 +205,9 @@ def main():
         ("svm", "SVM (Baseline 11 Feats)", "Control Baseline", Pipeline([("preprocess", build_raw_preprocessor("standard")), ("model", SVC(probability=True, random_state=SEED))])),
         ("logistic", "Logistic Regression (Baseline)", "Linear Baseline", Pipeline([("preprocess", build_raw_preprocessor("standard")), ("model", LogisticRegression(max_iter=2000))])),
         ("eng_svm", f"Engineered SVM ({best_eng_svm_row['scaler']})", "Challenger v3", build_engineered_pipeline(SVC(C=1.5, gamma="scale", probability=True, random_state=SEED), best_scaler_kind)),
-        ("eng_lr", f"Engineered LR ({best_eng_svm_row['scaler']})", "Interpretable v3", build_engineered_pipeline(LogisticRegression(C=0.5, max_iter=2000), best_scaler_kind)),
-        ("eng_et", "Engineered Calibrated ExtraTrees", "Tree Non-Linear", build_engineered_pipeline(CalibratedClassifierCV(ExtraTreesClassifier(n_estimators=300, min_samples_leaf=3, random_state=SEED), cv=3), "robust")),
-        ("ensemble", "Hybrid Stacked Ensemble (SVM+LR+GB)", "Variant B Champion", StackingClassifier(
+        ("eng_lr", f"Engineered LR ({best_eng_svm_row['scaler']})", "Interpretable Linear", build_engineered_pipeline(LogisticRegression(C=0.5, max_iter=2000), best_scaler_kind)),
+        ("eng_et", "Engineered Calibrated ExtraTrees", "CV-Selected Champion", build_engineered_pipeline(CalibratedClassifierCV(ExtraTreesClassifier(n_estimators=300, min_samples_leaf=3, random_state=SEED), cv=3), "robust")),
+        ("ensemble", "Hybrid Stacked Ensemble (SVM+LR+GB)", "Ensemble Challenger", StackingClassifier(
             estimators=voting_estimators,
             final_estimator=LogisticRegression(C=1.0),
             cv=5,
@@ -210,10 +217,9 @@ def main():
         ("gnb", "Gaussian NB (Baseline)", "Probabilistic Baseline", Pipeline([("preprocess", build_raw_preprocessor("standard")), ("model", GaussianNB())])),
     ]
 
-    benchmarks = []
+    # Step 2a: Run 5-Fold Stratified CV across all candidates FIRST and lock winner BEFORE held-out test eval
+    cv_rows = []
     fitted_pipelines = {}
-    heldout_probs = {}
-
     for key, display_name, tier_badge, pipe in candidate_specs:
         scores = cross_validate(
             pipe,
@@ -225,7 +231,16 @@ def main():
         )
         pipe.fit(Xtr, ytr)
         fitted_pipelines[key] = pipe
+        cv_rows.append((key, display_name, tier_badge, pipe, scores))
 
+    cv_rows.sort(key=lambda item: (float(item[4]["test_roc_auc"].mean()), float(item[4]["test_accuracy"].mean())), reverse=True)
+    cv_winner_key = cv_rows[0][0]
+    cv_winner = cv_rows[0][1]
+
+    # Step 2b: Evaluate the locked CV winner and challengers ONCE on untouched held-out split
+    benchmarks = []
+    heldout_probs = {}
+    for key, display_name, tier_badge, pipe, scores in cv_rows:
         y_pred = pipe.predict(Xte)
         y_prob = pipe.predict_proba(Xte)[:, 1]
         heldout_probs[key] = [round(float(p), 5) for p in y_prob]
@@ -242,11 +257,14 @@ def main():
         pr_step = max(1, len(prec_arr) // 35)
         pr_points = [{"recall": round(float(rec_arr[i]), 4), "precision": round(float(prec_arr[i]), 4)} for i in range(0, len(prec_arr), pr_step)]
 
+        n_correct = int((y_pred == yte).sum())
+        n_test = int(len(yte))
         benchmarks.append(
             {
                 "key": key,
                 "model": display_name,
-                "tier_badge": tier_badge,
+                "tier_badge": "CV-Selected Champion" if key == cv_winner_key else tier_badge,
+                "selected_by_cv": bool(key == cv_winner_key),
                 "cv_accuracy": round(float(scores["test_accuracy"].mean()), 6),
                 "cv_accuracy_sd": round(float(scores["test_accuracy"].std()), 6),
                 "cv_fold_accuracies": [round(float(v), 4) for v in scores["test_accuracy"]],
@@ -255,6 +273,7 @@ def main():
                 "cv_recall": round(float(scores["test_recall"].mean()), 6),
                 "cv_roc_auc": round(float(scores["test_roc_auc"].mean()), 6),
                 "test_accuracy": round(float(accuracy_score(yte, y_pred)), 6),
+                "test_accuracy_wilson_95_ci": wilson_95_ci(n_correct, n_test),
                 "test_f1": round(float(f1_score(yte, y_pred)), 6),
                 "test_precision": round(float(precision_score(yte, y_pred)), 6),
                 "test_recall": round(float(recall_score(yte, y_pred)), 6),
@@ -269,18 +288,23 @@ def main():
             }
         )
 
-    benchmarks.sort(key=lambda r: (r["cv_roc_auc"], r["cv_accuracy"]), reverse=True)
-    cv_winner = benchmarks[0]["model"]
-    cv_winner_key = benchmarks[0]["key"]
-
-    # 3. Statistical A/B Testing (Control = Baseline SVM vs Variant B = Engineered SVM & Ensemble)
+    # 3. Statistical A/B Testing (Control = Baseline SVM vs CV Champion & Ensemble)
     y_true_arr = yte.to_numpy()
     p_ctrl = np.array(heldout_probs["svm"])
     p_eng = np.array(heldout_probs["eng_svm"])
+    p_et = np.array(heldout_probs["eng_et"])
     p_ens = np.array(heldout_probs["ensemble"])
     p_lr = np.array(heldout_probs["logistic"])
 
     ab_tests = {
+        "control_vs_cv_champion": {
+            "control_key": "svm",
+            "control_name": "SVM (Baseline 11 Feats)",
+            "variant_key": cv_winner_key,
+            "variant_name": f"{cv_winner} (Selected by 5-Fold CV)",
+            "mcnemar": compute_mcnemar_test(y_true_arr, (p_ctrl >= 0.5).astype(int), (np.array(heldout_probs[cv_winner_key]) >= 0.5).astype(int)),
+            "bootstrap": compute_paired_bootstrap(y_true_arr, p_ctrl, np.array(heldout_probs[cv_winner_key]), n_boot=1000, seed=SEED),
+        },
         "control_vs_ensemble": {
             "control_key": "svm",
             "control_name": "SVM (Baseline 11 Feats)",
@@ -311,6 +335,7 @@ def main():
     decision_curve = compute_decision_curve(
         y_true_arr,
         {
+            "CV Champion (ExtraTrees)": np.array(heldout_probs["eng_et"]),
             "Baseline SVM": p_ctrl,
             "Engineered SVM": p_eng,
             "Hybrid Ensemble": p_ens,
@@ -400,6 +425,7 @@ def main():
             },
         },
         "cv_folds": 5,
+        "selection_protocol": "Model selection and scaling ablation performed strictly via 5-fold Stratified Training CV (n=734); held-out test set (n=184) evaluated once after locking champion.",
         "selected_primary_model": cv_winner,
         "selected_primary_key": cv_winner_key,
         "best_engineered_scaler": best_scaler_kind,
@@ -418,6 +444,7 @@ def main():
             "y_true": [int(v) for v in y_true_arr.tolist()],
             "svm_probs": heldout_probs["svm"],
             "logistic_probs": heldout_probs["logistic"],
+            "eng_et_probs": heldout_probs["eng_et"],
             "eng_svm_probs": heldout_probs["eng_svm"],
             "eng_lr_probs": heldout_probs["eng_lr"],
             "ensemble_probs": heldout_probs["ensemble"],

@@ -104,3 +104,38 @@ def test_heart_age_and_action_plan_endpoint():
     assert len(ap.get("doctor_questions", [])) >= 3
     assert ap["walking_zone"]["low_bpm"] < ap["walking_zone"]["high_bpm"]
     assert "Screening Note" in ap["clinic_summary_text"]
+
+
+def test_cv_only_selection_feedback_and_live_gemini_key_e2e():
+    import os
+    bm = app.test_client().get("/api/benchmarks").get_json()
+    assert bm["selected_primary_key"] == "eng_et"
+    assert "selection_protocol" in bm and "5-fold" in bm["selection_protocol"].lower()
+    assert "wilson_95_ci" in str(bm["benchmarks"][0])
+
+    # Feedback endpoint (written cleanly and cleaned up after test)
+    fb_path = os.path.join(ml_service.base_dir, "feedback_log.jsonl")
+    existed = os.path.exists(fb_path)
+    orig_fb = open(fb_path, "r", encoding="utf-8").read() if existed else None
+    try:
+        rf = app.test_client().post("/api/feedback", json={"rating": 5, "role": "Clinician", "helpful": True, "comment": "pytest check"})
+        assert rf.status_code == 200
+        assert rf.get_json()["total_reviews"] >= 1
+    finally:
+        if existed:
+            open(fb_path, "w", encoding="utf-8").write(orig_fb)
+        elif os.path.exists(fb_path):
+            os.remove(fb_path)
+
+    # Real Gemini key E2E test (uses verified gemini-3.5-flash-lite from .env)
+    if os.environ.get("GEMINI_API_KEY", "").strip():
+        rc = app.test_client().post("/api/agent/chat", json={
+            "message": "I am 56 male, BP 145, chest tightness on stairs, no ECG — please run my risk check",
+            "model": "eng_et",
+        })
+        assert rc.status_code == 200
+        data = rc.get_json()
+        assert data["mode"] == "llm-autonomous"
+        assert data["telemetry"]["attempts"] == 1
+        assert "gemini-3.5-flash-lite" in data["model"]
+        assert len(data.get("ui_commands", [])) >= 1

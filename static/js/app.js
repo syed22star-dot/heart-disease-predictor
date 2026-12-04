@@ -31,7 +31,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   initDraggableChatbot('agent-drawer', 'agent-drag-handle', 'agent-fab-btn', 'cardio_chat_pos');
   loadSavedAgentSettings();
   resetAllInputs(false);
-  await Promise.all([checkHealth(), loadStats(), loadBenchmarks(), loadSamples()]);
+  await Promise.all([checkHealth(), loadStats(), loadBenchmarks(), loadSamples(), loadHeartFeedbackSummary()]);
 
   setTimeout(() => {
     const drawer = document.getElementById('agent-drawer');
@@ -159,7 +159,7 @@ async function checkHealth() {
     const data = await res.json();
     const serverLlm = Boolean(data?.llm_agent?.configured);
     const hasSession = Boolean(sessionStorage.getItem('cardio_agent_apikey'));
-    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Ensemble (90.22% Test · 0.945 AUC) + SVM/LR Ready · sklearn ${data.sklearn_version}</span>`;
+    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>CV Champion: ExtraTrees (0.933 CV AUC · 88.59% Test) · sklearn ${data.sklearn_version}</span>`;
 
     if (serverLlm || hasSession) {
       badge.textContent = 'Medical LLM Active';
@@ -475,7 +475,7 @@ function renderPrediction(res, payload) {
   document.getElementById('cmp-svm-prob').textContent = `${cmp.svm.probability}%`;
   document.getElementById('cmp-lr-prob').textContent = `${cmp.logistic.probability}%`;
   const ensEl = document.getElementById('cmp-ens-prob');
-  if (ensEl) ensEl.textContent = `${(res.models?.ensemble?.probability ?? res.probability)}%`;
+  if (ensEl) ensEl.textContent = `${(res.models?.[abLive.variant_key || 'eng_et']?.probability ?? res.probability)}%`;
   const spreadEl = document.getElementById('ab-live-delta');
   if (spreadEl) {
     const delta = abLive.delta_prob || 0;
@@ -619,8 +619,8 @@ async function copyClinicQuestions() {
 const HEART_STORY_TEXT = {
   1: '<strong>Why Step 1 Matters:</strong> In raw UCI hospital logs, <code>172</code> patients have Cholesterol = <code>0</code> because no lipid lab was drawn. Naive AI treats &ldquo;0&rdquo; as ultra-low cholesterol; our transformer converts <code>0 &rarr; NaN</code>, imputes only from training folds, and adds a <code>Missing_Cholesterol</code> clue flag.',
   2: '<strong>Why Step 2 Matters:</strong> Instead of reading Resting BP (e.g. 150) and Peak Heart Rate (e.g. 130) separately, we compute cardiac physiology ratios like <code>Rate-Pressure Product (BP &times; MaxHR / 1000)</code> and <code>HR Reserve % = MaxHR / (220 - Age)</code>.',
-  3: '<strong>Why Step 3 Matters:</strong> Cholesterol spans <code>100&ndash;600</code> while ST Shift (<code>Oldpeak</code>) spans <code>0&ndash;6</code>. <strong>Yeo-Johnson Power Scaling</strong> smooths skewed spikes so SVM &amp; LogReg treat every clue fairly (+2.17% test gain).',
-  4: '<strong>Why Step 4 Matters:</strong> Combining <strong>Engineered SVM</strong>, <strong>Engineered LogReg</strong>, and <strong>Calibrated Gradient Boosting</strong> in a stacked meta-voter reaches <strong>90.22% accuracy</strong> and cuts calibration Brier error across <code>95.6%</code> of bootstrap trials.',
+  3: '<strong>Why Step 3 Matters:</strong> Cholesterol spans <code>100&ndash;600</code> while ST Shift (<code>Oldpeak</code>) spans <code>0&ndash;6</code>. <strong>Yeo-Johnson Power Scaling</strong> smooths skewed spikes inside training folds so distance-based SVM &amp; LogReg treat every clue fairly (evaluated on 5-fold CV, before touching test).',
+  4: '<strong>Why Step 4 Matters:</strong> Ranked strictly on <strong>5-fold stratified training CV</strong> without peeking at the <code>n=184</code> test split, <strong>Calibrated ExtraTrees</strong> won CV ROC-AUC (<code>0.9330</code>) and held <strong>88.59%</strong> [<code>83.2%&ndash;92.4%</code>] accuracy with <strong>0.0518 ECE</strong>.',
 };
 
 const FEATURE_PLAIN_HELP = {
@@ -706,9 +706,7 @@ async function loadBenchmarks() {
           <td class="p-2.5 text-slate-700">${escapeHtml(r.scaler)}</td>
           <td class="p-2.5 font-mono text-slate-700">${escapeHtml(r.estimator)}</td>
           <td class="p-2.5 font-mono font-bold text-teal-800">${r.cv_accuracy}%</td>
-          <td class="p-2.5 font-mono">${r.cv_roc_auc.toFixed(4)}</td>
-          <td class="p-2.5 font-mono font-bold text-sky-800">${r.test_accuracy}%</td>
-          <td class="p-2.5 font-mono">${r.test_roc_auc.toFixed(4)}</td>
+          <td class="p-2.5 font-mono">${typeof r.cv_roc_auc === 'number' ? r.cv_roc_auc.toFixed(4) : '--'}</td>
         </tr>
       `).join('');
     }
@@ -718,7 +716,7 @@ async function loadBenchmarks() {
 
 function renderAbStatsPanel() {
   const box = document.getElementById('ab-stats-panel');
-  const pairKey = document.getElementById('ab-pair-select')?.value || 'control_vs_ensemble';
+  const pairKey = document.getElementById('ab-pair-select')?.value || 'control_vs_cv_champion';
   const ab = benchmarksData?.ab_tests?.[pairKey];
   if (!box || !ab) return;
   const mc = ab.mcnemar || {};
@@ -748,13 +746,13 @@ async function runAbArena() {
     const p = getFormData();
     const res = await fetch(`${BACKEND_URL}/api/ab-compare`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...p, control: 'svm', variant: 'ensemble' }),
+      body: JSON.stringify({ ...p, control: 'svm', variant: 'eng_et' }),
     });
     const d = await res.json();
     box.innerHTML = `
       <div class="grid grid-cols-2 gap-2.5">
         <div class="soft-card p-3 rounded-xl"><div class="text-[10px] font-mono text-slate-500 uppercase">Control (Baseline SVM)</div><div class="text-xl font-extrabold text-slate-900 mt-0.5">${d.control.probability}%</div><div class="text-[11px] font-bold text-slate-600">${d.control.risk_level} Risk</div></div>
-        <div class="soft-card p-3 rounded-xl bg-teal-50/70 border-teal-200"><div class="text-[10px] font-mono text-teal-800 uppercase">Variant B (Ensemble)</div><div class="text-xl font-extrabold text-teal-900 mt-0.5">${d.variant.probability}%</div><div class="text-[11px] font-bold text-teal-800">${d.variant.risk_level} Risk</div></div>
+        <div class="soft-card p-3 rounded-xl bg-teal-50/70 border-teal-200"><div class="text-[10px] font-mono text-teal-800 uppercase">CV Champion (ExtraTrees)</div><div class="text-xl font-extrabold text-teal-900 mt-0.5">${d.variant.probability}%</div><div class="text-[11px] font-bold text-teal-800">${d.variant.risk_level} Risk</div></div>
       </div>
       <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px]">
         <span>Shift (B &minus; A): <strong class="font-mono text-slate-900">${d.delta_pct > 0 ? '+' : ''}${d.delta_pct}%</strong></span>
@@ -810,11 +808,13 @@ function drawHeartRocChart() {
   const svm = benchmarksData.benchmarks.find(r => r.key === 'svm');
   const lr = benchmarksData.benchmarks.find(r => r.key === 'logistic');
   const eng = benchmarksData.benchmarks.find(r => r.key === 'eng_svm');
+  const champ = benchmarksData.benchmarks.find(r => r.key === 'eng_et');
   const ens = benchmarksData.benchmarks.find(r => r.key === 'ensemble');
   if (charts.roc) charts.roc.destroy();
   const rocSets = [];
-  if (ens) rocSets.push({ label: `New Ensemble (AUC ${ens.test_roc_auc.toFixed(4)})`, data: ens.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0f766e', borderWidth: 2.5, tension: 0.25, pointRadius: 1 });
-  if (heartRocMode === 'all' && eng) rocSets.push({ label: `Engineered SVM (AUC ${eng.test_roc_auc.toFixed(4)})`, data: eng.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#059669', tension: 0.25, pointRadius: 1 });
+  if (champ) rocSets.push({ label: `CV Champion ExtraTrees (AUC ${champ.test_roc_auc.toFixed(4)})`, data: champ.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0f766e', borderWidth: 2.5, tension: 0.25, pointRadius: 1 });
+  if (heartRocMode === 'all' && ens) rocSets.push({ label: `Ensemble Challenger (AUC ${ens.test_roc_auc.toFixed(4)})`, data: ens.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#059669', tension: 0.25, pointRadius: 1 });
+  if (heartRocMode === 'all' && eng) rocSets.push({ label: `Engineered SVM (AUC ${eng.test_roc_auc.toFixed(4)})`, data: eng.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0d9488', tension: 0.25, pointRadius: 1 });
   if (svm) rocSets.push({ label: `Old SVM (AUC ${svm.test_roc_auc.toFixed(4)})`, data: svm.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#0284c7', borderDash: [5, 3], tension: 0.25, pointRadius: 1 });
   if (heartRocMode === 'all' && lr) rocSets.push({ label: `Baseline LogReg (AUC ${lr.test_roc_auc.toFixed(4)})`, data: lr.roc_curve.map(p => ({ x: p.fpr, y: p.tpr })), borderColor: '#d97706', tension: 0.25, pointRadius: 1 });
   rocSets.push({ label: 'Coin Flip', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 });
@@ -829,8 +829,9 @@ function drawHeartDecisionChart() {
   const dcaEl = document.getElementById('chart-val-decision');
   const dca = benchmarksData?.decision_curve;
   if (!dcaEl || !dca) return;
+  const champSeries = dca.models['CV Champion (ExtraTrees)'] || dca.models['Hybrid Ensemble'];
   const activeIdx = dca.thresholds.reduce((bestIdx, val, idx) => Math.abs(val - currentDcaThreshold) < Math.abs(dca.thresholds[bestIdx] - currentDcaThreshold) ? idx : bestIdx, 0);
-  const markerData = dca.thresholds.map((_, idx) => idx === activeIdx ? dca.models['Hybrid Ensemble'][idx] : null);
+  const markerData = dca.thresholds.map((_, idx) => idx === activeIdx ? champSeries[idx] : null);
   if (charts.dca) charts.dca.destroy();
   charts.dca = new Chart(dcaEl, {
     type: 'line',
@@ -838,7 +839,7 @@ function drawHeartDecisionChart() {
       labels: dca.thresholds,
       datasets: [
         { label: `Selected Cutoff (${dca.thresholds[activeIdx].toFixed(2)})`, data: markerData, borderColor: '#e11d48', backgroundColor: '#e11d48', pointRadius: 7, pointHoverRadius: 9, showLine: false },
-        { label: 'Hybrid Ensemble', data: dca.models['Hybrid Ensemble'], borderColor: '#0f766e', borderWidth: 2.5, tension: 0.2 },
+        { label: 'CV Champion (ExtraTrees)', data: champSeries, borderColor: '#0f766e', borderWidth: 2.5, tension: 0.2 },
         { label: 'Baseline SVM', data: dca.models['Baseline SVM'], borderColor: '#0284c7', tension: 0.2 },
         { label: 'Treat All', data: dca.treat_all, borderColor: '#f59e0b', borderDash: [5, 3], tension: 0.1, pointRadius: 0 },
         { label: 'Treat None', data: dca.treat_none, borderColor: '#94a3b8', borderDash: [2, 2], pointRadius: 0 },
@@ -856,15 +857,15 @@ function renderResearchLab() {
   drawHeartRocChart();
 
   const svm = benchmarksData.benchmarks.find(r => r.key === 'svm');
-  const ens = benchmarksData.benchmarks.find(r => r.key === 'ensemble');
+  const champ = benchmarksData.benchmarks.find(r => r.key === 'eng_et') || benchmarksData.benchmarks.find(r => r.key === 'ensemble');
   if (charts.cal) charts.cal.destroy();
   const calEl = document.getElementById('chart-val-calibration');
-  if (calEl && ens && svm) {
+  if (calEl && champ && svm) {
     charts.cal = new Chart(calEl, {
       type: 'line',
       data: {
         datasets: [
-          { label: `New Ensemble (Brier ${ens.brier_score})`, data: ens.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0f766e', backgroundColor: '#0f766e', tension: 0.2, pointRadius: 4 },
+          { label: `CV Champion ExtraTrees (ECE ${champ.ece})`, data: champ.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0f766e', backgroundColor: '#0f766e', tension: 0.2, pointRadius: 4 },
           { label: `Old SVM (Brier ${svm.brier_score})`, data: svm.reliability_bins.map(b => ({ x: b.mean_pred, y: b.observed_rate })), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.2, pointRadius: 3 },
           { label: 'Perfect Honesty', data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], borderColor: '#cbd5e1', borderDash: [4, 4], pointRadius: 0 },
         ],
@@ -903,6 +904,41 @@ function downloadSampleBatchCsv() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'heartscore_sample.csv'; a.click();
 }
 async function runCohortSampleBatch() { if (!datasetSamples.length) await loadSamples(); await submitBatchPayload({ rows: datasetSamples.slice(0, 30) }); }
+
+async function loadHeartFeedbackSummary() {
+  const badge = document.getElementById('heart-feedback-badge');
+  if (!badge) return;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/feedback/summary`);
+    if (!res.ok) return;
+    const d = await res.json();
+    badge.textContent = d.total_reviews > 0
+      ? `${d.total_reviews} real review${d.total_reviews > 1 ? 's' : ''} (avg ${d.avg_rating}/5)`
+      : '0 real reviews yet';
+  } catch { /* ignore */ }
+}
+
+async function submitHeartFeedback(e) {
+  e.preventDefault();
+  const statusEl = document.getElementById('heart-feedback-status');
+  const rating = Number(document.getElementById('fb-heart-rating').value || 5);
+  const role = document.getElementById('fb-heart-role').value;
+  const comment = document.getElementById('fb-heart-comment').value.trim();
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating, role, helpful: rating >= 4, comment }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not save feedback');
+    document.getElementById('fb-heart-comment').value = '';
+    if (statusEl) statusEl.innerHTML = `<span class="text-emerald-700 font-semibold">Saved! Total logged: ${d.total_reviews} (avg ${d.avg_rating}/5).</span>`;
+    loadHeartFeedbackSummary();
+  } catch (err) {
+    if (statusEl) statusEl.innerHTML = `<span class="text-rose-600 font-semibold">${escapeHtml(err.message)}</span>`;
+  }
+}
 function handleBatchFileUpload(file) { if (!file) return; const fd = new FormData(); fd.append('file', file); fetch(`${BACKEND_URL}/api/batch`, { method: 'POST', body: fd }).then(r => r.json()).then(renderBatchResults); }
 function runPastedBatch() { const csv_text = document.getElementById('batch-csv-textarea').value.trim(); if (csv_text) submitBatchPayload({ csv_text }); }
 async function submitBatchPayload(payload) { const res = await fetch(`${BACKEND_URL}/api/batch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); renderBatchResults(await res.json()); }

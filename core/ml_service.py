@@ -6,6 +6,7 @@ Counterfactual What-If simulation, Live A/B Variant Comparator, Decision Thresho
 and Batch Cohort Screening for HeartScore v3.0.
 """
 
+from datetime import datetime, timezone
 import io
 import json
 import os
@@ -329,7 +330,7 @@ class HeartMLService:
         engineered_biomarkers = HeartClinicalFeatureEngineer.summarize_patient_biomarkers(clean_dict, means)
 
         ctrl_score = model_scores.get("svm", {})
-        var_key = "ensemble" if "ensemble" in model_scores else ("eng_svm" if "eng_svm" in model_scores else "logistic")
+        var_key = self.get_primary_key()
         var_score = model_scores.get(var_key, {})
 
         all_preds = [m["prediction"] for m in model_scores.values()]
@@ -503,7 +504,7 @@ class HeartMLService:
         batch_df = pd.DataFrame(normalized_rows)[RAW_FEATURE_ORDER]
         svm_probs = self.pipelines["svm"].predict_proba(batch_df)[:, 1] * 100.0
         lr_probs = self.pipelines["logistic"].predict_proba(batch_df)[:, 1] * 100.0
-        ens_pipe = self.pipelines.get("ensemble") or self.pipelines.get("eng_svm") or self.pipelines["svm"]
+        ens_pipe = self.pipelines.get(self.get_primary_key()) or self.pipelines.get("eng_svm") or self.pipelines["svm"]
         ens_probs = ens_pipe.predict_proba(batch_df)[:, 1] * 100.0
 
         results = []
@@ -903,4 +904,44 @@ class HeartMLService:
             "weekly_plan": weekly_plan,
             "doctor_questions": doctor_questions,
             "clinic_summary_text": clinic_summary_text,
+        }
+
+    def save_feedback(self, data: dict) -> dict:
+        rating = int(data.get("rating", 0))
+        if rating < 1 or rating > 5:
+            raise ValueError("Rating must be between 1 and 5.")
+        role = str(data.get("role", "Visitor")).strip()[:40] or "Visitor"
+        helpful = bool(data.get("helpful", True))
+        comment = str(data.get("comment", "")).strip()[:500]
+        entry = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "rating": rating,
+            "role": role,
+            "helpful": helpful,
+            "comment": comment,
+        }
+        fb_path = os.path.join(self.base_dir, "feedback_log.jsonl")
+        with open(fb_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+        return self.get_feedback_summary()
+
+    def get_feedback_summary(self) -> dict:
+        fb_path = os.path.join(self.base_dir, "feedback_log.jsonl")
+        items = []
+        if os.path.exists(fb_path):
+            with open(fb_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        try:
+                            items.append(json.loads(line))
+                        except Exception:
+                            pass
+        cnt = len(items)
+        avg = round(sum(i.get("rating", 5) for i in items) / cnt, 2) if cnt else None
+        clinician_cnt = sum(1 for i in items if "clinician" in str(i.get("role", "")).lower() or "doctor" in str(i.get("role", "")).lower())
+        return {
+            "total_reviews": cnt,
+            "avg_rating": avg,
+            "clinician_reviews": clinician_cnt,
+            "recent": items[-5:][::-1],
         }

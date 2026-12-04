@@ -60,7 +60,7 @@
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Provider</label>
           <select id="agent-provider-select" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600">
-            <option value="gemini">Google Gemini (gemini-4-hydrogen)</option>
+            <option value="gemini">Google Gemini (gemini-3.5-flash-lite)</option>
             <option value="openai">OpenAI (gpt-4o-mini)</option>
           </select>
         </div>
@@ -151,9 +151,9 @@
           <div class="flex items-center gap-2">
             <span class="text-[11px] font-semibold text-slate-500">AI Model:</span>
             <select id="active-model-select" onchange="triggerPrediction()" class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 outline-none focus:border-teal-600">
-              <option value="ensemble" selected>Hybrid Stacked Ensemble (90.22% Test · 0.945 AUC)</option>
-              <option value="eng_et">Engineered ExtraTrees (0.933 CV AUC)</option>
-              <option value="eng_svm">Engineered SVM · Yeo-Johnson (86.38% CV)</option>
+              <option value="eng_et" selected>CV Champion: ExtraTrees (0.933 CV AUC · 88.59% Test)</option>
+              <option value="eng_svm">Engineered SVM · Yeo-Johnson (86.38% CV · 89.13% Test)</option>
+              <option value="ensemble">Ensemble Challenger (85.97% CV · 90.22% Test)</option>
               <option value="svm">SVM Control Baseline (11 Feats · 85.97% CV)</option>
               <option value="logistic">Logistic Regression Baseline (88.59% Test)</option>
             </select>
@@ -648,9 +648,9 @@
               <div class="text-[10px] text-slate-500">85.97% CV · 86.96% Test</div>
             </div>
             <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200">
-              <div class="text-[10px] font-mono font-bold text-teal-800 uppercase">Variant B: Ensemble</div>
+              <div class="text-[10px] font-mono font-bold text-teal-800 uppercase">CV Champion: ExtraTrees</div>
               <div id="cmp-ens-prob" class="text-lg font-extrabold text-teal-900 mt-0.5">--%</div>
-              <div class="text-[10px] text-teal-700">90.22% Test · 0.9446 AUC</div>
+              <div class="text-[10px] text-teal-700">0.9330 CV AUC · 88.59% Test (n=184)</div>
             </div>
           </div>
 
@@ -757,24 +757,24 @@
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Top Test Model (Variant B)</span>
-          <div class="text-xl font-extrabold text-teal-800 mt-1">Hybrid Ensemble</div>
-          <div class="text-xs text-slate-500 mt-0.5">90.22% Correct · 0.9446 ROC-AUC</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">CV-Selected Champion (5-Fold)</span>
+          <div class="text-xl font-extrabold text-teal-800 mt-1">Calibrated ExtraTrees</div>
+          <div class="text-xs text-slate-500 mt-0.5">0.9330 CV AUC · 88.59% Held-Out [83.2&ndash;92.4% CI]</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Most Trustworthy Scores</span>
-          <div class="text-xl font-extrabold text-sky-800 mt-1">Calibrated ExtraTrees</div>
-          <div class="text-xs text-slate-500 mt-0.5">0.9330 CV AUC · Low Error (0.0518)</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Anti-Leakage Test Rule</span>
+          <div class="text-xl font-extrabold text-sky-800 mt-1">Zero Test Selection</div>
+          <div class="text-xs text-slate-500 mt-0.5">Ensemble (90.22% Test / 85.97% CV) not ranked on n=184</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Best Rescaling Method</span>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Best CV Scaling Method</span>
           <div class="text-xl font-extrabold text-amber-700 mt-1">Yeo-Johnson Power</div>
-          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">+2.17% Test Gain vs Standard</div>
+          <div id="audit-chol-shift" class="text-xs text-slate-500 mt-0.5">86.38% CV on SVM (selected on train folds)</div>
         </div>
         <div class="soft-panel p-5 rounded-2xl">
-          <span class="text-[10px] font-mono uppercase text-slate-500">Reliability Gain (Bootstrap)</span>
-          <div class="text-xl font-extrabold text-emerald-700 mt-1" id="kpi-boot-win">95.6% Confidence</div>
-          <div class="text-xs text-slate-500 mt-0.5">Beats baseline in 956 / 1,000 trials</div>
+          <span class="text-[10px] font-mono uppercase text-slate-500">Held-Out Test Precision Width</span>
+          <div class="text-xl font-extrabold text-emerald-700 mt-1" id="kpi-boot-win">n = 184 Patients</div>
+          <div class="text-xs text-slate-500 mt-0.5">Single-shot evaluation (&plusmn;4.6% binomial margin)</div>
         </div>
       </div>
 
@@ -783,12 +783,13 @@
         <div class="lg:col-span-7 soft-panel p-6 rounded-2xl space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-extrabold text-slate-900">Before vs After Upgrade Proof (A/B Test on 184 Unseen Patients)</h2>
-              <p class="text-xs text-slate-500">Checks whether our upgraded v3.0 models genuinely beat the older 11-feature baseline.</p>
+              <h2 class="text-base font-extrabold text-slate-900">Before vs After Upgrade Proof (Single-Shot Held-Out n=184)</h2>
+              <p class="text-xs text-slate-500">Evaluates the 5-Fold CV Champion vs Baseline once without post-hoc test re-selection.</p>
             </div>
             <select id="ab-pair-select" onchange="renderAbStatsPanel()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800">
-              <option value="control_vs_ensemble">Old SVM vs New Ensemble (+3.26%)</option>
-              <option value="control_vs_engineered_svm">Old SVM vs Engineered SVM (+2.17%)</option>
+              <option value="control_vs_cv_champion" selected>Old SVM vs CV Champion ExtraTrees (+1.63% Test)</option>
+              <option value="control_vs_engineered_svm">Old SVM vs Engineered SVM (+2.17% Test)</option>
+              <option value="control_vs_ensemble">Old SVM vs Ensemble Challenger (+3.26% Test)</option>
               <option value="baseline_svm_vs_lr">Old SVM vs Baseline LogReg</option>
             </select>
           </div>
@@ -801,12 +802,12 @@
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-base font-extrabold text-slate-900">Live Side-by-Side Patient Test</h2>
-              <p class="text-xs text-slate-500">Run Old Baseline vs New Ensemble on the active patient right now.</p>
+              <p class="text-xs text-slate-500">Run Old Baseline SVM vs CV Champion ExtraTrees on the active patient.</p>
             </div>
             <button onclick="runAbArena()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm">Run Live A/B</button>
           </div>
           <div id="live-ab-arena" class="space-y-2.5 text-xs text-slate-500">
-            Click <strong>Run Live A/B</strong> or any preset above to compare Old Baseline vs New Ensemble side-by-side.
+            Click <strong>Run Live A/B</strong> or any preset above to compare Baseline vs CV Champion side-by-side.
           </div>
         </div>
       </div>
@@ -820,10 +821,11 @@
           </div>
           <div class="flex items-center gap-3">
             <select id="thresh-model" onchange="updateThresholdSim()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
-              <option value="ensemble" selected>Hybrid Ensemble (90.22%)</option>
-              <option value="eng_svm">Engineered SVM (89.13%)</option>
-              <option value="logistic">Logistic Regression (88.59%)</option>
-              <option value="svm">Control SVM (86.96%)</option>
+              <option value="eng_et" selected>CV Champion: ExtraTrees (88.59% Test)</option>
+              <option value="eng_svm">Engineered SVM (89.13% Test)</option>
+              <option value="ensemble">Ensemble Challenger (90.22% Test)</option>
+              <option value="logistic">Logistic Regression (88.59% Test)</option>
+              <option value="svm">Control SVM (86.96% Test)</option>
             </select>
             <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
               <span class="text-xs font-bold text-slate-700">Cutoff:</span>
@@ -918,16 +920,16 @@
       <div class="soft-panel p-5 rounded-2xl">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Feature Extraction &amp; Scaling Experiment Log (Why Every Upgrade Was Kept)</h3>
-            <p class="text-xs text-slate-500">Click any row to highlight how moving from 11 raw columns to 19 engineered ratios + Yeo-Johnson scaling improved CV &amp; Test performance.</p>
+            <h3 class="text-sm font-extrabold text-slate-900">Feature Extraction &amp; Scaling Experiment Log (5-Fold Training CV Only)</h3>
+            <p class="text-xs text-slate-500">Evaluated strictly on 5-fold training cross-validation (no test-set peeking) to select Yeo-Johnson power scaling before touching n=184 holdout.</p>
           </div>
-          <span class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold">Winner: Yeo-Johnson Power</span>
+          <span class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-bold">Selected on CV: Yeo-Johnson Power</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-slate-100 text-slate-600 border-b border-slate-200">
               <tr>
-                <th class="p-2.5">Feature Space</th><th class="p-2.5">Scaler</th><th class="p-2.5">Estimator</th><th class="p-2.5">CV Acc</th><th class="p-2.5">CV ROC-AUC</th><th class="p-2.5">Test Acc</th><th class="p-2.5">Test ROC-AUC</th>
+                <th class="p-2.5">Feature Space</th><th class="p-2.5">Scaler</th><th class="p-2.5">Estimator</th><th class="p-2.5">5-Fold CV Acc</th><th class="p-2.5">5-Fold CV ROC-AUC</th>
               </tr>
             </thead>
             <tbody id="ablation-tbody" class="divide-y divide-slate-200"></tbody>
@@ -1052,9 +1054,54 @@
       </div>
     </section>
 
+    <!-- Real-World Screening Limits & External Feedback Collector -->
+    <section id="heart-limits-feedback-band" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-6 soft-panel p-5 rounded-2xl space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
+            Clinical Scope &amp; Validation Limits
+          </h3>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold">Educational Screening Only</span>
+        </div>
+        <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4 leading-relaxed">
+          <li><strong>Dataset Boundaries:</strong> Trained on <code>n = 918</code> UCI retrospective records (ages <code>28–77</code>); predictions outside this range or with imputed BP/Cholesterol carry wider uncertainty.</li>
+          <li><strong>Small Held-Out Set (n = 184):</strong> Single-shot test accuracy is <code>88.59%</code> (95% Wilson CI: <code>83.2%&ndash;92.4%</code>). Champion <code>Calibrated ExtraTrees</code> was selected strictly on 5-Fold Training CV (<code>0.9330 AUC</code>) so held-out luck did not inflate model selection.</li>
+          <li><strong>External Validation Status:</strong> Has <strong>not</strong> yet undergone prospective hospital trial or board-certified cardiologist sign-off. Use it solely to prepare doctor-visit questions, never for self-diagnosis.</li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-6 soft-panel p-5 rounded-2xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Share &amp; Collect Real Visitor / Clinician Feedback</h3>
+            <p class="text-[11px] text-slate-500">Help validate clarity &amp; real-world usefulness (saved transparently without fabricated ratings).</p>
+          </div>
+          <span id="heart-feedback-badge" class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-bold">0 reviews logged</span>
+        </div>
+        <form onsubmit="submitHeartFeedback(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+          <select id="fb-heart-role" class="sm:col-span-5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 font-semibold text-slate-800">
+            <option value="Everyday Visitor">Everyday Visitor</option>
+            <option value="Clinician / Medical Student">Clinician / Medical Student</option>
+            <option value="Data / ML Reviewer">Data / ML Reviewer</option>
+          </select>
+          <select id="fb-heart-rating" class="sm:col-span-4 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 font-semibold text-slate-800">
+            <option value="5">★★★★★ Clear &amp; Useful (5)</option>
+            <option value="4">★★★★☆ Good (4)</option>
+            <option value="3">★★★☆☆ Okay (3)</option>
+            <option value="2">★★☆☆☆ Confusing (2)</option>
+            <option value="1">★☆☆☆☆ Needs Work (1)</option>
+          </select>
+          <button type="submit" class="sm:col-span-3 px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold">Save Feedback</button>
+          <input id="fb-heart-comment" type="text" maxlength="400" placeholder="Optional note: what helped or felt unclear?" class="sm:col-span-12 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 outline-none focus:border-teal-600" />
+        </form>
+        <div id="heart-feedback-status" class="text-[11px] text-slate-500"></div>
+      </div>
+    </section>
+
     <footer class="pt-6 pb-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-      <div>HeartScore v3.0 · Sage Clinical Edition · Syed Tahir Ahamed R</div>
-      <div class="font-mono text-[11px]">sklearn 1.8.0 · Hybrid Ensemble (90.22% Test · 0.945 AUC) + Engineered SVM &amp; Statistical A/B Suite</div>
+      <div>HeartScore v4.3 · CV-Validated Screening Edition · Syed Tahir Ahamed R</div>
+      <div class="font-mono text-[11px]">sklearn 1.8.0 · CV Champion: Calibrated ExtraTrees (0.933 CV AUC · 88.59% Held-Out Test)</div>
     </footer>
   </main>
 
