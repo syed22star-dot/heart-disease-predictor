@@ -145,7 +145,11 @@ function toggleMobileSidebar(forceOpen) {
 
 function switchTab(tabId) {
   clearTimeout(hesitationTimer);
-  ['predictor', 'research', 'batch', 'explorer', 'copilot'].forEach(id => {
+  if (tabId === 'copilot') {
+    openCopilotPanel();
+    return;
+  }
+  ['predictor', 'research', 'batch', 'explorer'].forEach(id => {
     const panel = document.getElementById(`tab-${id}`);
     const btn = document.getElementById(`tab-btn-${id}`);
     if (panel) panel.classList.toggle('hidden', id !== tabId);
@@ -156,7 +160,6 @@ function switchTab(tabId) {
   toggleMobileSidebar(false);
   if (tabId === 'research') setTimeout(renderResearchLab, 80);
   if (tabId === 'explorer') setTimeout(renderExplorerCharts, 80);
-  if (tabId === 'copilot') syncCopilotContextSnapshot();
 }
 
 function switchMode(mode) {
@@ -694,7 +697,7 @@ async function loadBenchmarks() {
     if (benchmarksData?.benchmarks && tbody) {
       const simKeys = new Set(['svm', 'logistic', 'eng_svm', 'ensemble']);
       tbody.innerHTML = benchmarksData.benchmarks.map((b, i) => `
-        <tr onclick="${simKeys.has(b.key) ? `document.getElementById('thresh-model').value='${b.key}';updateThresholdSim();showToast('Switched Cutoff Simulator to ${escapeHtml(b.model)}');` : `showToast('${escapeHtml(b.model)}: ${(b.test_accuracy*100).toFixed(2)}% Test Acc');`}" class="${b.key === 'ensemble' ? 'bg-teal-50/60' : ''} cursor-pointer hover:bg-teal-50/40 transition">
+        <tr onclick="${simKeys.has(b.key) ? `document.getElementById('thresh-model').value='${b.key}';updateThresholdSim();showToast('Switched Cutoff Simulator to ${escapeHtml(b.model)}');` : `showToast('${escapeHtml(b.model)}: ${(b.test_accuracy * 100).toFixed(2)}% Test Acc');`}" class="${b.key === 'ensemble' ? 'bg-teal-50/60' : ''} cursor-pointer hover:bg-teal-50/40 transition">
           <td class="p-3 font-bold text-slate-900">${escapeHtml(b.model)} ${b.tier_badge ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">${escapeHtml(b.tier_badge)}</span>` : ''}</td>
           <td class="p-3 font-mono font-bold text-teal-800">${(b.cv_accuracy * 100).toFixed(2)}%</td>
           <td class="p-3 font-mono text-slate-500">&plusmn;${(b.cv_accuracy_sd * 100).toFixed(2)}%</td>
@@ -992,15 +995,42 @@ function renderExplorerCharts() {
   charts.corr = new Chart(document.getElementById('chart-correlation'), { type: 'bar', data: { labels: datasetStats.correlations.features, datasets: [{ label: 'Pearson r', data: datasetStats.correlations.values, backgroundColor: datasetStats.correlations.values.map(v => v > 0 ? '#e11d48' : '#0d9488'), borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
 }
 
-/* ---------------- Dedicated Copilot Navigation ---------------- */
-function toggleAgentDrawer() {
-  const copilotPanel = document.getElementById('tab-copilot');
-  const isAlreadyOpen = copilotPanel && !copilotPanel.classList.contains('hidden');
-  switchTab(isAlreadyOpen ? 'predictor' : 'copilot');
+/* ---------------- Docked Side-by-Side Copilot Rail ---------------- */
+function openCopilotPanel() {
+  const panel = document.getElementById('copilot-rail-panel');
+  const collapsed = document.getElementById('copilot-rail-collapsed');
+  const overlay = document.getElementById('copilot-mobile-overlay');
+  const navBtn = document.getElementById('tab-btn-copilot');
+  if (panel) panel.classList.remove('hidden');
+  if (collapsed) collapsed.classList.add('lg:hidden');
+  if (overlay) overlay.classList.remove('hidden');
+  if (navBtn) navBtn.classList.add('active');
+  toggleMobileSidebar(false);
+  syncCopilotContextSnapshot();
+  setTimeout(() => document.getElementById('agent-input')?.focus(), 80);
 }
 
+function closeCopilotPanel() {
+  const panel = document.getElementById('copilot-rail-panel');
+  const collapsed = document.getElementById('copilot-rail-collapsed');
+  const overlay = document.getElementById('copilot-mobile-overlay');
+  const navBtn = document.getElementById('tab-btn-copilot');
+  if (panel) panel.classList.add('hidden');
+  if (collapsed) collapsed.classList.remove('lg:hidden');
+  if (overlay) overlay.classList.add('hidden');
+  if (navBtn) navBtn.classList.remove('active');
+}
+
+function toggleCopilotPanel() {
+  const panel = document.getElementById('copilot-rail-panel');
+  if (panel && !panel.classList.contains('hidden')) closeCopilotPanel();
+  else openCopilotPanel();
+}
+
+function toggleAgentDrawer() { toggleCopilotPanel(); }
+
 function askAgentTopic(prompt) {
-  switchTab('copilot');
+  openCopilotPanel();
   const input = document.getElementById('agent-input');
   if (input) {
     input.value = prompt;
