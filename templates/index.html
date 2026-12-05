@@ -30,18 +30,7 @@
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
 </head>
-<body class="antialiased">
-
-  <!-- Gentle Dismissible Educational Scope Strip -->
-  <div id="scope-banner" class="bg-teal-900 text-teal-50 text-[11px] px-4 py-1.5 flex items-center justify-between gap-3">
-    <div class="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-teal-300 shrink-0"></i>
-        <span><strong>Educational &amp; Research Companion:</strong> Statistical heart risk modeling on 918 UCI records (ages 28–77). Not a medical diagnosis — consult a doctor for medical advice.</span>
-      </div>
-      <button onclick="document.getElementById('scope-banner').classList.add('hidden')" class="text-teal-200 hover:text-white font-semibold underline">Dismiss</button>
-    </div>
-  </div>
+<body class="antialiased bg-[#f4f7fa] text-[#0f172a]">
 
   <!-- Agent Settings Modal -->
   <div id="agent-settings-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
@@ -54,7 +43,7 @@
         <button onclick="closeAgentSettings()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        Heart Guide works out-of-the-box with built-in guided medical triage. To unlock open-ended <strong>Gemini 4 Hydrogen</strong> or <strong>OpenAI</strong> conversations, set <code class="font-mono text-teal-700">GEMINI_API_KEY</code> in Render env vars or paste a session key below:
+        Heart Guide works out-of-the-box with built-in guided medical triage. To unlock open-ended <strong>Google Gemini</strong> or <strong>OpenAI</strong> conversations, set <code class="font-mono text-teal-700">GEMINI_API_KEY</code> in Render env vars or paste a session key below:
       </p>
       <div class="space-y-3">
         <div>
@@ -79,61 +68,164 @@
     </div>
   </div>
 
-  <!-- Top Navigation -->
-  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-sky-600 flex items-center justify-center shadow-sm">
-            <i data-lucide="heart-pulse" class="w-5 h-5 text-white heartbeat-element"></i>
+  <!-- Mobile Sidebar Overlay -->
+  <div id="sidebar-overlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40 hidden lg:hidden"></div>
+
+  <!-- Enterprise AppShell Layout -->
+  <div class="min-h-screen flex bg-[#f4f7fa]">
+
+    <!-- Persistent Grouped Left Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#dbe3ec] flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 transition-transform duration-200">
+      <div class="h-16 px-5 border-b border-[#dbe3ec] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-[#0b2135] text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="heart-pulse" class="w-4 h-4 text-[#2dd4bf]"></i>
           </div>
           <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">HeartScore</h1>
-              <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">Sage v3.0</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm font-extrabold text-[#0b2135] tracking-tight">HeartScore</span>
+              <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">v4.3</span>
             </div>
+            <p class="text-[10px] text-slate-500 font-medium">Cardiovascular ML Suite</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="Close navigation">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Primary Tabs">
+        <div>
+          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">1. Clinical Desk</p>
+          <button id="tab-btn-predictor" onclick="switchTab('predictor')" class="nav-tab active w-full px-3 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2.5 text-left">
+            <i data-lucide="heart-handshake" class="w-4 h-4 shrink-0"></i>
+            <span>Heart Checkup</span>
+          </button>
+        </div>
+
+        <div>
+          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">2. Research &amp; Validation</p>
+          <div class="space-y-1">
+            <button id="tab-btn-research" onclick="switchTab('research')" class="nav-tab w-full px-3 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2.5 text-left">
+              <i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>
+              <span>ML Research &amp; A/B Lab</span>
+            </button>
+            <button id="tab-btn-explorer" onclick="switchTab('explorer')" class="nav-tab w-full px-3 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2.5 text-left">
+              <i data-lucide="database" class="w-4 h-4 shrink-0"></i>
+              <span>Dataset Registry (918)</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">3. Cohort Operations</p>
+          <button id="tab-btn-batch" onclick="switchTab('batch')" class="nav-tab w-full px-3 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2.5 text-left">
+            <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+            <span>Batch CSV Screening</span>
+          </button>
+        </div>
+
+        <div>
+          <p class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">4. Dedicated Assistant</p>
+          <button id="tab-btn-copilot" onclick="switchTab('copilot')" class="nav-tab w-full px-3 py-2.5 rounded-lg text-xs font-bold flex items-center justify-between text-left">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="bot" class="w-4 h-4 shrink-0"></i>
+              <span>Heart Guide Copilot</span>
+            </span>
+            <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Dedicated</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-[#dbe3ec] bg-slate-50/70">
+        <div class="rounded-xl bg-white border border-[#dbe3ec] p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <span>CV Champion Engine</span>
+            <span class="text-teal-700 font-mono">Active</span>
+          </div>
+          <p class="text-xs font-bold text-[#0b2135]">Calibrated ExtraTrees</p>
+          <div class="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600">
+            <span>CV AUC: 0.9330</span>
+            <span>Test: 88.59%</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Gentle Dismissible Educational Scope Strip -->
+      <div id="scope-banner" class="bg-[#0b2135] text-slate-100 text-[11px] px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3 border-b border-slate-800">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#2dd4bf] shrink-0"></i>
+          <span class="truncate"><strong>Educational &amp; Research Companion:</strong> Statistical heart risk modeling on 918 UCI records (ages 28–77). Not a medical diagnosis.</span>
+        </div>
+        <button onclick="document.getElementById('scope-banner').classList.add('hidden')" class="text-teal-300 hover:text-white font-semibold underline shrink-0">Dismiss</button>
+      </div>
+
+      <!-- Sticky Top Command Header -->
+      <header class="sticky top-0 z-30 h-16 border-b border-[#dbe3ec] bg-white/95 backdrop-blur px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Open navigation">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="active-workspace-title" class="text-sm sm:text-base font-extrabold text-[#0b2135] tracking-tight truncate">Clinical Heart Checkup</h1>
             <div id="header-health-pill" class="text-[11px] text-slate-500 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span>Connecting to ML Engine...</span>
             </div>
           </div>
         </div>
-        <button onclick="toggleAgentDrawer()" class="lg:hidden px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-          <i data-lucide="message-circle-heart" class="w-4 h-4"></i> Ask Coach
-        </button>
-      </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <nav class="flex flex-wrap bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1" aria-label="Primary Tabs">
-          <button id="tab-btn-predictor" onclick="switchTab('predictor')" class="nav-tab active px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
-            <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i> Heart Checkup
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openAgentSettings()" class="px-2.5 py-1.5 rounded-lg border border-[#dbe3ec] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Configure LLM Key">
+            <i data-lucide="key-round" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span class="hidden sm:inline">API Key</span>
           </button>
-          <button id="tab-btn-research" onclick="switchTab('research')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
-            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> ML Research &amp; A/B Lab
+          <button onclick="switchTab('copilot')" class="px-3 py-1.5 rounded-lg bg-[#0b2135] hover:bg-[#102e4a] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="bot" class="w-3.5 h-3.5 text-[#2dd4bf]"></i>
+            <span>Heart Guide</span>
           </button>
-          <button id="tab-btn-batch" onclick="switchTab('batch')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
-            <i data-lucide="layers" class="w-3.5 h-3.5"></i> Batch CSV
-          </button>
-          <button id="tab-btn-explorer" onclick="switchTab('explorer')" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
-            <i data-lucide="database" class="w-3.5 h-3.5"></i> Dataset (918)
-          </button>
-        </nav>
+        </div>
+      </header>
 
-        <button onclick="toggleAgentDrawer()" class="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-sm transition">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          Heart Guide
-          <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-        </button>
-      </div>
-    </div>
-  </header>
+      <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- =========================================================
+             TAB 1: EVERYDAY HEART CHECKUP + CLINICAL STUDIO
+             ========================================================= -->
+        <section id="tab-predictor" class="space-y-6">
+          <!-- Executive Dark Navy Overview Strip -->
+          <div class="rounded-2xl bg-gradient-to-r from-[#0b2135] via-[#102e4a] to-[#0d3d56] text-white p-5 sm:p-6 border border-[#193b59] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1.5 max-w-2xl">
+              <div class="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-teal-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-teal-300"></span>
+                Leakage-Free Clinical Screening Workspace
+              </div>
+              <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">Cardiovascular Risk Assessment &amp; Biomarker Explainability</h2>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                Complete the 4-step Checkup or enter clinical vitals directly. Compare ExtraTrees, Logistic Regression, and SVM live, inspect engineered cardiac ratios, and switch to Heart Guide Copilot in the sidebar whenever you want guided assistance.
+              </p>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 shrink-0 tabular-nums">
+              <div class="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-center">
+                <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">5-Fold CV AUC</div>
+                <div class="text-base sm:text-lg font-extrabold text-white font-mono">0.9330</div>
+              </div>
+              <div class="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-center">
+                <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Held-Out Test</div>
+                <div class="text-base sm:text-lg font-extrabold text-[#2dd4bf] font-mono">88.59%</div>
+              </div>
+              <div class="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-center">
+                <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">UCI Cohort</div>
+                <div class="text-base sm:text-lg font-extrabold text-white font-mono">918</div>
+              </div>
+            </div>
+          </div>
 
-    <!-- =========================================================
-         TAB 1: EVERYDAY HEART CHECKUP + CLINICAL STUDIO
-         ========================================================= -->
-    <section id="tab-predictor" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
       <!-- Left 7 Cols: Input Experience -->
       <div class="lg:col-span-7 space-y-5">
@@ -148,9 +240,9 @@
               <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Clinical Sliders
             </button>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] font-semibold text-slate-500">AI Model:</span>
-            <select id="active-model-select" onchange="triggerPrediction()" class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 outline-none focus:border-teal-600">
+          <div class="flex items-center gap-2 min-w-0 w-full sm:w-auto">
+            <span class="text-[11px] font-semibold text-slate-500 shrink-0">AI Model:</span>
+            <select id="active-model-select" onchange="triggerPrediction()" class="flex-1 sm:flex-initial min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 outline-none focus:border-teal-600 truncate">
               <option value="eng_et" selected>CV Champion: ExtraTrees (0.933 CV AUC · 88.59% Test)</option>
               <option value="eng_svm">Engineered SVM · Yeo-Johnson (86.38% CV · 89.13% Test)</option>
               <option value="ensemble">Ensemble Challenger (85.97% CV · 90.22% Test)</option>
@@ -165,7 +257,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900">Friendly Heart Health Checkup</h2>
-              <p class="text-xs text-slate-500">Plain-English questions — pause &gt;3 seconds on any question and Heart Guide will help you choose!</p>
+              <p class="text-xs text-slate-500">Plain-English 4-step clinical intake — open Heart Guide Copilot in the sidebar anytime for explanations.</p>
             </div>
             <span id="quiz-step-text" class="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">Step 1 of 4</span>
           </div>
@@ -696,6 +788,7 @@
           </div>
         </div>
       </div>
+      </div>
     </section>
 
     <!-- =========================================================
@@ -1054,6 +1147,80 @@
       </div>
     </section>
 
+    <!-- =========================================================
+         TAB 5: DEDICATED HEART GUIDE COPILOT WORKSPACE
+         ========================================================= -->
+    <section id="tab-copilot" class="hidden space-y-6">
+      <div class="rounded-2xl bg-gradient-to-r from-[#0b2135] via-[#102e4a] to-[#0d3d56] text-white p-5 sm:p-6 border border-[#193b59] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-teal-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-teal-300"></span>
+            Dedicated Clinical Assistant Workspace
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">Heart Guide Copilot</h2>
+          <p class="text-xs text-slate-300">Ask questions, update vitals interactively, inspect Care Verdict probabilities, and compare models without covering your clinical dashboard.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openAgentSettings()" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="key-round" class="w-3.5 h-3.5 text-teal-300"></i>
+            <span>LLM Settings</span>
+          </button>
+          <button onclick="resetAgentGreeting()" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-teal-300"></i>
+            <span>Reset Thread</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Main Dedicated Copilot Thread -->
+        <div class="lg:col-span-8 soft-panel rounded-2xl overflow-hidden flex flex-col h-[620px]">
+          <div id="agent-context-pill" class="px-4 py-2.5 bg-slate-50 border-b border-[#dbe3ec] text-[11px] font-mono text-[#0b2135] flex items-center justify-between gap-2">
+            <span>Live Sync: Waiting for checkup</span>
+            <span id="agent-key-badge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-white border border-[#dbe3ec] text-teal-800 font-bold">Guided Ready</span>
+          </div>
+
+          <div id="agent-messages" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 text-xs bg-[#f8fafc]"></div>
+
+          <form onsubmit="submitAgentChat(event)" class="p-3 sm:p-4 border-t border-[#dbe3ec] bg-white flex items-center gap-2.5">
+            <input type="text" id="agent-input" placeholder="Ask about your BP, cholesterol, ECG, CV champion ExtraTrees, or ask to set vitals..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-teal-600" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#0b2135] hover:bg-[#102e4a] text-white text-xs font-bold flex items-center gap-1.5 shrink-0">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Send</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Synchronized Context & Quick Clinical Actions -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="soft-panel p-5 rounded-2xl space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Synced Patient Snapshot</h3>
+              <button onclick="switchTab('predictor')" class="text-[11px] font-bold text-teal-700 hover:text-teal-800">Edit Vitals &rarr;</button>
+            </div>
+            <div id="copilot-vitals-snapshot" class="text-xs text-slate-600 space-y-2 tabular-nums">
+              <p class="text-[11px] text-slate-500">Run a screening checkup in Heart Checkup to stream live probabilities and vitals here.</p>
+            </div>
+          </div>
+
+          <div class="soft-panel p-5 rounded-2xl space-y-2.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Suggested Clinical Prompts</h3>
+            <div class="flex flex-col gap-2">
+              <button type="button" onclick="askAgentTopic('Explain my top risk drivers and compare ExtraTrees vs Logistic Regression')" class="text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-xs font-semibold text-slate-800 transition">
+                Explain my top risk drivers &amp; model consensus
+              </button>
+              <button type="button" onclick="askAgentTopic('What lifestyle or follow-up changes lower cardiac risk most?')" class="text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-xs font-semibold text-slate-800 transition">
+                Suggest practical next-step lifestyle adjustments
+              </button>
+              <button type="button" onclick="askAgentTopic('Load a 58 year old male with asymptomatic chest pain and BP 152')" class="text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-xs font-semibold text-slate-800 transition">
+                Test scenario: 58y male, ASY chest pain, BP 152
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Real-World Screening Limits & External Feedback Collector -->
     <section id="heart-limits-feedback-band" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div class="lg:col-span-6 soft-panel p-5 rounded-2xl space-y-2.5">
@@ -1101,51 +1268,11 @@
 
     <footer class="pt-6 pb-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <div>HeartScore v4.3 · CV-Validated Screening Edition · Syed Tahir Ahamed R</div>
-      <div class="font-mono text-[11px]">sklearn 1.8.0 · CV Champion: Calibrated ExtraTrees (0.933 CV AUC · 88.59% Held-Out Test)</div>
+      <div class="font-mono text-[11px] tabular-nums">sklearn 1.8.0 · CV Champion: Calibrated ExtraTrees (0.933 CV AUC · 88.59% Held-Out Test)</div>
     </footer>
-  </main>
-
-  <!-- Floating Heart Guide Concierge Trigger -->
-  <button id="agent-fab-btn" title="Click to open · Drag to move" class="agent-fab fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-teal-700 to-sky-700 hover:from-teal-800 hover:to-sky-800 text-white text-xs font-bold shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-grab active:cursor-grabbing" style="touch-action:none;">
-    <i data-lucide="grip-vertical" class="w-3.5 h-3.5 opacity-75"></i>
-    <i data-lucide="message-circle-heart" class="w-4 h-4"></i>
-    <span>Heart Guide</span>
-  </button>
-
-  <!-- Proactive Pop-Out 1-on-1 Heart Guide Concierge Widget -->
-  <aside id="agent-drawer" class="agent-drawer closed fixed bottom-20 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[410px] h-[540px] max-h-[78vh] z-50 soft-panel rounded-2xl border border-teal-200 flex flex-col overflow-hidden shadow-2xl">
-    <div id="agent-drag-handle" title="Drag header to move chat window · Double-click to reset dock" class="p-3.5 bg-gradient-to-r from-teal-700 to-sky-700 text-white flex items-center justify-between cursor-grab active:cursor-grabbing select-none" style="touch-action:none;">
-      <div class="flex items-center gap-2.5">
-        <i data-lucide="grip-vertical" class="w-4 h-4 text-teal-200/80 shrink-0"></i>
-        <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
-          <i data-lucide="bot" class="w-4 h-4 text-white"></i>
-        </div>
-        <div>
-          <h3 class="text-sm font-bold leading-tight">Heart Guide</h3>
-          <p class="text-[10px] text-teal-100">Drag to Move · Asks &amp; Helps Fill Vitals</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-1">
-        <button onclick="openAgentSettings()" title="LLM Key Settings" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="key-round" class="w-3.5 h-3.5"></i></button>
-        <button onclick="resetAgentGreeting()" title="Restart Guide" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
-        <button onclick="toggleAgentDrawer()" title="Minimize" class="p-1.5 rounded-lg hover:bg-white/15"><i data-lucide="minus" class="w-4 h-4"></i></button>
-      </div>
+      </main>
     </div>
-
-    <div id="agent-context-pill" class="px-3.5 py-1.5 bg-teal-50 border-b border-teal-100 text-[11px] font-mono text-teal-900 flex items-center justify-between">
-      <span>Live Sync: Waiting for checkup</span>
-      <span id="agent-key-badge" class="text-[10px] px-2 py-0.5 rounded bg-white border border-teal-200 text-teal-700">Guided Ready</span>
-    </div>
-
-    <div id="agent-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs bg-slate-50/60"></div>
-
-    <form onsubmit="submitAgentChat(event)" class="p-2.5 border-t border-slate-200 bg-white flex items-center gap-2">
-      <input type="text" id="agent-input" placeholder="Ask about BP, ECG, sugar, or your risk..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none focus:border-teal-600" />
-      <button type="submit" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
-        <i data-lucide="send" class="w-3.5 h-3.5"></i>
-      </button>
-    </form>
-  </aside>
+  </div>
 
   <!-- Printable Summary -->
   <div id="print-template" class="hidden">

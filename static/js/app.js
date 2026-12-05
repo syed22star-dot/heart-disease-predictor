@@ -12,6 +12,7 @@ let hesitationTimer = null;
 const nudgedTopics = new Set();
 
 let lastPrediction = null;
+let lastPayload = null;
 let datasetStats = null;
 let benchmarksData = null;
 let datasetSamples = [];
@@ -28,64 +29,15 @@ let currentDcaThreshold = 0.50;
 
 window.addEventListener('DOMContentLoaded', async () => {
   lucide.createIcons();
-  initDraggableChatbot('agent-drawer', 'agent-drag-handle', 'agent-fab-btn', 'cardio_chat_pos');
   loadSavedAgentSettings();
   resetAllInputs(false);
+  resetAgentGreeting();
   await Promise.all([checkHealth(), loadStats(), loadBenchmarks(), loadSamples(), loadHeartFeedbackSummary()]);
-
-  setTimeout(() => {
-    const drawer = document.getElementById('agent-drawer');
-    if (drawer.classList.contains('closed')) drawer.classList.remove('closed');
-    resetAgentGreeting();
-    armHesitation('welcome_step1');
-  }, 1100);
 });
 
-/* ---------------- Proactive Concierge + 3-Second Hesitation ---------------- */
-function armHesitation(topic) {
-  clearTimeout(hesitationTimer);
-  if (nudgedTopics.has(topic)) return;
-  hesitationTimer = setTimeout(() => {
-    if (nudgedTopics.has(topic)) return;
-    nudgedTopics.add(topic);
-    triggerProactiveNudge(topic);
-  }, 3200);
-}
-
-function triggerProactiveNudge(topic) {
-  document.getElementById('agent-drawer').classList.remove('closed');
-  if (topic === 'welcome_step1' && !document.getElementById('quiz-Age').value) {
-    appendCoachMessage(
-      'Taking a moment on **Step 1**? You can type your age above, OR just tell me your health story right here (e.g., *"I am 56 male, BP 145, chest tightness on stairs, no ECG"*) and I will fill & run the whole website on screen for you!',
-      [],
-      ["I'm 56 male, BP 145, chest tightness on stairs, no ECG test — check my risk"]
-    );
-  } else if (topic === 'step_2' || topic === 'chest') {
-    appendCoachMessage(
-      'Paused on **Chest Comfort**? Tell me what you feel (e.g., *"tightness walking upstairs"* or *"no pain"*) or tap below:',
-      [
-        { label: 'No Chest Pain & Comfortable', patch: { ChestPainType: 'ASY', ExerciseAngina: 'N' } },
-        { label: 'Mild Discomfort', patch: { ChestPainType: 'ATA', ExerciseAngina: 'N' } },
-      ],
-      []
-    );
-  } else if (topic === 'bp' || topic === 'step_3') {
-    appendCoachMessage(
-      'Paused on **Blood Pressure / Cholesterol / Sugar**? Tell me in plain words (e.g., *"BP is around 135, never checked cholesterol, sugar fine"*) or apply a preset:',
-      [
-        { label: 'Healthy BP (118) & Normal Sugar', patch: { RestingBP: 118, FastingBS: 0 } },
-        { label: 'Never Tested Chol (Use Avg)', patch: { Cholesterol: 0 } },
-      ],
-      []
-    );
-  } else if (topic === 'ecg' || topic === 'step_4') {
-    appendCoachMessage(
-      'No **ECG / Treadmill Scan**? Just tell me *"never had an ECG"* or click below to auto-fill safe everyday baseline values and run your risk:',
-      [{ label: 'Apply Safe Everyday ECG Baseline & Run', patch: { RestingECG: 'Normal', ST_Slope: 'Up', Oldpeak: 0.0, MaxHR: 158 }, run: true }],
-      []
-    );
-  }
-}
+/* ---------------- Non-Intrusive Hesitation Stubs ---------------- */
+function armHesitation() { /* Floating popups disabled; Heart Guide lives in dedicated Copilot workspace. */ }
+function triggerProactiveNudge() { /* No-op to avoid interrupting user workflow. */ }
 
 function resetAgentGreeting() {
   agentHistory = [];
@@ -174,14 +126,37 @@ async function checkHealth() {
 }
 
 /* ---------------- Tabs & Modes ---------------- */
+const WORKSPACE_TITLES = {
+  predictor: 'Clinical Heart Checkup',
+  research: 'ML Research & A/B Lab',
+  batch: 'Batch CSV Cohort Screening',
+  explorer: 'UCI Dataset Registry (918 Records)',
+  copilot: 'Heart Guide Copilot',
+};
+
+function toggleMobileSidebar(forceOpen) {
+  const sidebar = document.getElementById('app-sidebar');
+  const overlay = document.getElementById('sidebar-overlay');
+  if (!sidebar || !overlay) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : sidebar.classList.contains('-translate-x-full');
+  sidebar.classList.toggle('-translate-x-full', !open);
+  overlay.classList.toggle('hidden', !open);
+}
+
 function switchTab(tabId) {
   clearTimeout(hesitationTimer);
-  ['predictor', 'research', 'batch', 'explorer'].forEach(id => {
-    document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tabId);
-    document.getElementById(`tab-btn-${id}`).classList.toggle('active', id === tabId);
+  ['predictor', 'research', 'batch', 'explorer', 'copilot'].forEach(id => {
+    const panel = document.getElementById(`tab-${id}`);
+    const btn = document.getElementById(`tab-btn-${id}`);
+    if (panel) panel.classList.toggle('hidden', id !== tabId);
+    if (btn) btn.classList.toggle('active', id === tabId);
   });
+  const titleEl = document.getElementById('active-workspace-title');
+  if (titleEl && WORKSPACE_TITLES[tabId]) titleEl.textContent = WORKSPACE_TITLES[tabId];
+  toggleMobileSidebar(false);
   if (tabId === 'research') setTimeout(renderResearchLab, 80);
   if (tabId === 'explorer') setTimeout(renderExplorerCharts, 80);
+  if (tabId === 'copilot') syncCopilotContextSnapshot();
 }
 
 function switchMode(mode) {
@@ -511,8 +486,42 @@ function renderPrediction(res, payload) {
     }).join('');
   }
 
-  document.getElementById('agent-context-pill').firstElementChild.textContent = `Live Sync: ${payload.Age}y ${payload.Sex} · ${res.probability}% (${res.risk_level})`;
+  lastPayload = payload;
+  const ctxPill = document.getElementById('agent-context-pill');
+  if (ctxPill?.firstElementChild) {
+    ctxPill.firstElementChild.textContent = `Live Sync: ${payload.Age}y ${payload.Sex} · ${res.probability}% (${res.risk_level})`;
+  }
+  syncCopilotContextSnapshot();
   lucide.createIcons();
+}
+
+function syncCopilotContextSnapshot() {
+  const snap = document.getElementById('copilot-vitals-snapshot');
+  if (!snap) return;
+  if (!lastPrediction || !lastPayload) {
+    snap.innerHTML = `<p class="text-[11px] text-slate-500">Run a screening checkup in Heart Checkup to stream live probabilities and vitals here.</p>`;
+    return;
+  }
+  const p = lastPayload;
+  const r = lastPrediction;
+  const isHigh = r.risk_level === 'High Risk';
+  const isMod = r.risk_level === 'Moderate Risk';
+  const pillCls = isHigh ? 'bg-rose-50 text-rose-800 border-rose-200' : (isMod ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200');
+  snap.innerHTML = `
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+      <div>
+        <div class="text-[10px] font-bold uppercase text-slate-500">${escapeHtml(r.active_model_label || 'Champion Model')}</div>
+        <div class="text-xl font-extrabold font-mono text-[#0b2135]">${r.probability}%</div>
+      </div>
+      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${pillCls}">${escapeHtml(r.risk_level)}</span>
+    </div>
+    <div class="grid grid-cols-2 gap-2 text-[11px]">
+      <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Age / Sex</span><strong class="text-slate-800 font-mono">${p.Age}y / ${escapeHtml(p.Sex)}</strong></div>
+      <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">BP / Chol</span><strong class="text-slate-800 font-mono">${p.RestingBP} / ${p.Cholesterol}</strong></div>
+      <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">MaxHR / ST</span><strong class="text-slate-800 font-mono">${p.MaxHR} / ${p.Oldpeak}</strong></div>
+      <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Chest Pain / Slope</span><strong class="text-slate-800 font-mono">${escapeHtml(p.ChestPainType)} / ${escapeHtml(p.ST_Slope)}</strong></div>
+    </div>
+  `;
 }
 
 async function runWhatIf(payload) {
@@ -983,13 +992,20 @@ function renderExplorerCharts() {
   charts.corr = new Chart(document.getElementById('chart-correlation'), { type: 'bar', data: { labels: datasetStats.correlations.features, datasets: [{ label: 'Pearson r', data: datasetStats.correlations.values, backgroundColor: datasetStats.correlations.values.map(v => v > 0 ? '#e11d48' : '#0d9488'), borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
 }
 
-/* ---------------- Autonomous Agent Drawer ---------------- */
-function toggleAgentDrawer() { document.getElementById('agent-drawer').classList.toggle('closed'); }
+/* ---------------- Dedicated Copilot Navigation ---------------- */
+function toggleAgentDrawer() {
+  const copilotPanel = document.getElementById('tab-copilot');
+  const isAlreadyOpen = copilotPanel && !copilotPanel.classList.contains('hidden');
+  switchTab(isAlreadyOpen ? 'predictor' : 'copilot');
+}
 
 function askAgentTopic(prompt) {
-  document.getElementById('agent-drawer').classList.remove('closed');
-  document.getElementById('agent-input').value = prompt;
-  submitAgentChat(new Event('submit'));
+  switchTab('copilot');
+  const input = document.getElementById('agent-input');
+  if (input) {
+    input.value = prompt;
+    submitAgentChat(new Event('submit'));
+  }
 }
 
 function buildHeartInlinePieSvg(pieData) {
@@ -1143,100 +1159,4 @@ function showToast(msg) {
   toast.textContent = msg; toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
 }
 
-/* ---------------- Moveable / Draggable Chatbot Engine ---------------- */
-function initDraggableChatbot(drawerId, handleId, fabId, storageKey) {
-  const drawer = document.getElementById(drawerId);
-  const handle = document.getElementById(handleId);
-  const fab = document.getElementById(fabId);
-  if (!drawer || !handle) return;
-
-  const clampDrawer = (left, top) => {
-    const w = drawer.offsetWidth || 400;
-    const h = drawer.offsetHeight || 520;
-    return {
-      left: Math.max(8, Math.min(window.innerWidth - w - 8, left)),
-      top: Math.max(8, Math.min(window.innerHeight - h - 8, top)),
-    };
-  };
-
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
-    if (saved && typeof saved.left === 'number' && typeof saved.top === 'number') {
-      const pos = clampDrawer(saved.left, saved.top);
-      drawer.style.left = `${pos.left}px`;
-      drawer.style.top = `${pos.top}px`;
-      drawer.style.right = 'auto';
-      drawer.style.bottom = 'auto';
-    }
-  } catch { /* ignore */ }
-
-  let dragState = null;
-  handle.addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return;
-    const rect = drawer.getBoundingClientRect();
-    drawer.classList.add('dragging');
-    dragState = { startX: e.clientX, startY: e.clientY, origLeft: rect.left, origTop: rect.top };
-    handle.setPointerCapture(e.pointerId);
-  });
-  handle.addEventListener('pointermove', e => {
-    if (!dragState) return;
-    const pos = clampDrawer(dragState.origLeft + (e.clientX - dragState.startX), dragState.origTop + (e.clientY - dragState.startY));
-    drawer.style.left = `${pos.left}px`;
-    drawer.style.top = `${pos.top}px`;
-    drawer.style.right = 'auto';
-    drawer.style.bottom = 'auto';
-  });
-  const endDrawerDrag = () => {
-    if (!dragState) return;
-    dragState = null;
-    drawer.classList.remove('dragging');
-    const r = drawer.getBoundingClientRect();
-    sessionStorage.setItem(storageKey, JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top) }));
-  };
-  handle.addEventListener('pointerup', endDrawerDrag);
-  handle.addEventListener('pointercancel', endDrawerDrag);
-  handle.addEventListener('dblclick', e => {
-    if (e.target.closest('button')) return;
-    drawer.style.left = ''; drawer.style.top = ''; drawer.style.right = ''; drawer.style.bottom = '';
-    sessionStorage.removeItem(storageKey);
-    showToast('Chatbot docked back to bottom-right.');
-  });
-
-  if (fab) {
-    let fabDrag = null;
-    fab.addEventListener('pointerdown', e => {
-      const r = fab.getBoundingClientRect();
-      fabDrag = { startX: e.clientX, startY: e.clientY, origLeft: r.left, origTop: r.top, moved: false };
-      fab.setPointerCapture(e.pointerId);
-    });
-    fab.addEventListener('pointermove', e => {
-      if (!fabDrag) return;
-      const dx = e.clientX - fabDrag.startX;
-      const dy = e.clientY - fabDrag.startY;
-      if (Math.hypot(dx, dy) > 6) {
-        fabDrag.moved = true;
-        fab.classList.add('dragging');
-        const left = Math.max(8, Math.min(window.innerWidth - fab.offsetWidth - 8, fabDrag.origLeft + dx));
-        const top = Math.max(8, Math.min(window.innerHeight - fab.offsetHeight - 8, fabDrag.origTop + dy));
-        fab.style.left = `${left}px`; fab.style.top = `${top}px`; fab.style.right = 'auto'; fab.style.bottom = 'auto';
-      }
-    });
-    const endFab = () => {
-      if (!fabDrag) return;
-      const wasMoved = fabDrag.moved;
-      fabDrag = null;
-      fab.classList.remove('dragging');
-      if (!wasMoved) toggleAgentDrawer();
-    };
-    fab.addEventListener('pointerup', endFab);
-    fab.addEventListener('pointercancel', endFab);
-    fab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleAgentDrawer(); } });
-  }
-
-  window.addEventListener('resize', () => {
-    if (!drawer.style.left) return;
-    const pos = clampDrawer(parseFloat(drawer.style.left), parseFloat(drawer.style.top));
-    drawer.style.left = `${pos.left}px`;
-    drawer.style.top = `${pos.top}px`;
-  });
-}
+/* Draggable popup behavior intentionally removed: Heart Guide resides in dedicated Copilot workspace (#tab-copilot). */
