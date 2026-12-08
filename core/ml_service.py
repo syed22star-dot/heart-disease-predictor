@@ -1,7 +1,7 @@
 """
 core/ml_service.py
 ------------------
-Model loading, multi-model inference (Baseline SVM, Baseline LR, Engineered SVM, Hybrid Ensemble),
+Model loading, multi-model inference (Baseline SVM, Baseline LR, Engineered SVM/LR/ExtraTrees, Hybrid Ensemble),
 Counterfactual What-If simulation, Live A/B Variant Comparator, Decision Threshold simulation,
 and Batch Cohort Screening for HeartScore v3.0.
 """
@@ -97,10 +97,10 @@ class HeartMLService:
         return "svm" in self.pipelines and "logistic" in self.pipelines
 
     def get_primary_key(self) -> str:
-        k = self.metrics_cache.get("selected_primary_key", "ensemble")
+        k = self.metrics_cache.get("selected_primary_key", "eng_et")
         if k in self.pipelines:
             return k
-        return "ensemble" if "ensemble" in self.pipelines else "svm"
+        return "eng_et" if "eng_et" in self.pipelines else ("ensemble" if "ensemble" in self.pipelines else "svm")
 
     def _compute_dataset_stats(self) -> dict:
         if self.df_raw is None:
@@ -382,13 +382,17 @@ class HeartMLService:
             "resolved_inputs": resolved_inputs,
         }
 
-    def run_ab_compare(self, data: dict, control_key="svm", variant_key="ensemble") -> dict:
+    def run_ab_compare(self, data: dict, control_key="svm", variant_key="eng_et") -> dict:
         pred = self.run_prediction(data, selected_model=variant_key)
         c_key = control_key if control_key in pred["models"] else "svm"
-        v_key = variant_key if variant_key in pred["models"] else ("ensemble" if "ensemble" in pred["models"] else "logistic")
+        v_key = variant_key if variant_key in pred["models"] else self.get_primary_key()
         ctrl = pred["models"][c_key]
         var = pred["models"][v_key]
-        stat_key = "control_vs_ensemble" if v_key == "ensemble" else ("control_vs_engineered_svm" if v_key == "eng_svm" else "baseline_svm_vs_lr")
+        stat_key = (
+            "control_vs_cv_champion"
+            if v_key == "eng_et"
+            else ("control_vs_ensemble" if v_key == "ensemble" else ("control_vs_engineered_svm" if v_key == "eng_svm" else "baseline_svm_vs_lr"))
+        )
         cohort_ab = (self.metrics_cache.get("ab_tests") or {}).get(stat_key, {})
         return {
             "control": ctrl,

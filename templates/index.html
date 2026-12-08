@@ -920,7 +920,7 @@
               <div class="soft-panel p-6 rounded-2xl text-center">
                 <div class="flex items-center justify-between mb-3">
                   <span id="active-engine-badge"
-                    class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">SVM
+                    class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">ExtraTrees
                     · CV Winner</span>
                   <span id="consensus-badge"
                     class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Ready</span>
@@ -1311,8 +1311,8 @@
               <div class="h-60"><canvas id="chart-val-roc"></canvas></div>
               <p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
                 <strong>Logic (ROC Curve):</strong> Closer to the <strong>top-left corner</strong> = higher sensitivity
-                with fewer false alarms. Hybrid Ensemble hits <strong>0.9446 AUC</strong> (vs <code>0.50</code> random
-                coin flip).
+                with fewer false alarms. CV Champion Calibrated ExtraTrees achieves <strong>0.9330 CV AUC</strong>
+                (<code>0.9327</code> held-out test AUC vs <code>0.50</code> random coin flip).
               </p>
             </div>
 

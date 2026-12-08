@@ -67,7 +67,7 @@ class HeartAgentService:
                 ab = self.ml.run_ab_compare(
                     updated_patient,
                     control_key=args.get("control", "svm"),
-                    variant_key=args.get("variant", "ensemble"),
+                    variant_key=args.get("variant") or self.ml.get_primary_key(),
                 )
                 ui_commands.append({"type": "switch_tab", "tab": "research"})
                 ui_commands.append({"type": "run_ab_arena"})
@@ -193,8 +193,9 @@ class HeartAgentService:
         if any(k in q for k in ["a/b test", "ab test", "mcnemar", "bootstrap", "scaling ablation", "compare champion"]):
             ui_cmds, outs, _ = self.execute_tools([{"tool": "run_ab_comparison", "args": {}}], current_patient, active_model)
             ab = outs.get("ab_comparison", {})
+            ab_var_name = ab.get("variant", {}).get("model", "CV Champion ExtraTrees")
             return (
-                f"I opened the **A/B Testing & Research Lab** and compared **Control ({ab.get('control', {}).get('probability')}% )** vs **Hybrid Ensemble ({ab.get('variant', {}).get('probability')}% )**: delta `{ab.get('delta_pct')}%`, held-out McNemar `p = {ab.get('cohort_mcnemar_p')}`.",
+                f"I opened the **A/B Testing & Research Lab** and compared **Control ({ab.get('control', {}).get('probability')}% )** vs **{ab_var_name} ({ab.get('variant', {}).get('probability')}% )**: delta `{ab.get('delta_pct')}%`, held-out McNemar `p = {ab.get('cohort_mcnemar_p')}`.",
                 ui_cmds,
                 ["Simulate 0.35 clinical threshold", "Run 30-patient batch demo", "Back to Heart Checkup"],
                 None,
@@ -209,7 +210,7 @@ class HeartAgentService:
                 f"I opened the **ML Research Lab** at threshold `{th_d.get('threshold', th)}` (`n=184`):\n"
                 f"- **Accuracy:** `{th_d.get('accuracy')}%` | **Sensitivity:** `{th_d.get('sensitivity_recall')}%` | **Specificity:** `{th_d.get('specificity')}%` | **Net Benefit:** `{th_d.get('net_benefit')}`",
                 ui_cmds,
-                ["Compare Control SVM vs Hybrid Ensemble A/B", "Run 30-patient batch demo"],
+                ["Compare Control SVM vs ExtraTrees A/B", "Run 30-patient batch demo"],
                 None,
             )
 
@@ -239,7 +240,7 @@ class HeartAgentService:
                 f"- **Care Mode:** {(pred.get('care_suitability') or {}).get('emoji', '')} **{(pred.get('care_suitability') or {}).get('short_badge', '')}**\n"
                 f"- **A/B Live Spread:** Control SVM `{ab.get('control', {}).get('probability')}%` vs Variant `{ab.get('variant', {}).get('probability')}%`{top_wi}",
                 ui_cmds,
-                ["What if my BP improves to 118?", "Compare Control SVM vs Hybrid Ensemble A/B", "Open ML Research Lab"],
+                ["What if my BP improves to 118?", "Compare Control SVM vs ExtraTrees A/B", "Open ML Research Lab"],
                 pred.get("care_verdict_pie"),
             )
 
@@ -248,7 +249,7 @@ class HeartAgentService:
             [],
             [
                 "I'm 56 male, BP 145, chest tightness on stairs, no ECG test — check my risk",
-                "Compare Control SVM vs Hybrid Ensemble A/B",
+                "Compare Control SVM vs ExtraTrees A/B",
                 "Open ML Research Lab at 0.35 threshold",
             ],
             None,

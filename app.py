@@ -118,7 +118,7 @@ def ab_compare():
         return jsonify(ml_service.run_ab_compare(
             data,
             control_key=data.get("control", "svm"),
-            variant_key=data.get("variant", "ensemble"),
+            variant_key=data.get("variant") or ml_service.get_primary_key(),
         ))
     except Exception as exc:
         return jsonify({"error": str(exc)}), 400

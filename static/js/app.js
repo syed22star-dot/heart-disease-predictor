@@ -449,7 +449,7 @@ function renderPrediction(res, payload) {
 
   const cmp = res.comparison;
   const abLive = res.ab_live || {};
-  document.getElementById('active-engine-badge').textContent = res.active_model_label || 'Hybrid Ensemble';
+  document.getElementById('active-engine-badge').textContent = res.active_model_label || 'CV Champion: ExtraTrees';
   document.getElementById('cmp-svm-prob').textContent = `${cmp.svm.probability}%`;
   document.getElementById('cmp-lr-prob').textContent = `${cmp.logistic.probability}%`;
   const ensEl = document.getElementById('cmp-ens-prob');
